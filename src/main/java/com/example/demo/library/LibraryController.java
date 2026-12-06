@@ -54,7 +54,7 @@ public class LibraryController {
     @PostMapping("/return/{issueId}")
     @PreAuthorize("hasAnyRole('STUDENT','FACULTY','ADMIN')")
     public ResponseEntity<Issue> returnBook(@PathVariable Long issueId) {
-        return ResponseEntity.status(HttpStatus.OK).body(libraryService.returnBook(issueId, null));
+        return ResponseEntity.status(HttpStatus.OK).body(libraryService.returnBook(issueId));
     }
 
     @GetMapping("/overdue")
