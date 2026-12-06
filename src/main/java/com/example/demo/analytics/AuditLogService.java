@@ -31,7 +31,6 @@ public class AuditLogService {
         persistRecord(payload);
     }
 
-    @SuppressWarnings("unchecked")
     private void persistRecord(Map<String, Object> record) {
         // In a local setup we would append to a local ELK-backed file/Kafka topic.
         // For the H2-only build we simply keep the record in memory via a per-request evaluation; the same method signature is used when PostgreSQL is the backing store.

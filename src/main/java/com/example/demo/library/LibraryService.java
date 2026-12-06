@@ -4,7 +4,6 @@ import com.example.demo.analytics.AuditLogService;
 import com.example.demo.common.BadRequestException;
 import com.example.demo.common.NotFoundException;
 import com.example.demo.common.ConflictException;
-import com.example.demo.user.User;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -74,7 +73,7 @@ public class LibraryService {
         Issue saved = issues.save(issue);
         book.setAvailableCopies(book.getAvailableCopies() - 1);
         books.save(book);
-        auditLog.record(userId != null ? null : User.class.cast(null), "BOOK_ISSUED", "library",
+        auditLog.record(null, "BOOK_ISSUED", "library",
                 "Book ISBN " + book.getIsbn() + " issued to " + userType, "internal");
         return saved;
     }
@@ -92,7 +91,7 @@ public class LibraryService {
         Book book = books.getReferenceById(issue.getBookId());
         book.setAvailableCopies(book.getAvailableCopies() + 1);
         books.save(book);
-        auditLog.record(userId != null ? null : User.class.cast(null), "BOOK_RETURNED", "library",
+        auditLog.record(null, "BOOK_RETURNED", "library",
                 "Book ISBN " + book.getIsbn() + " returned", "internal");
         return saved;
     }

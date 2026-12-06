@@ -12,6 +12,7 @@ import java.util.ArrayList;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.stream.Collectors;
 
@@ -98,7 +99,7 @@ public class AcademicService {
         getCourse(courseId);
         return enrollments.findByCourseId(courseId).stream()
                 .map(enrollment -> students.findById(enrollment.getStudentId()).orElse(null))
-                .filter(student -> student != null)
+                .filter(Objects::nonNull)
                 .toList();
     }
 
@@ -110,7 +111,7 @@ public class AcademicService {
             throw new BadRequestException("Course code and name are required");
         }
         courses.findByCode(request.code().trim()).ifPresent(existing -> {
-            if (existingId == null || !existing.getId().equals(existingId)) {
+            if (!Objects.equals(existing.getId(), existingId)) {
                 throw new ConflictException("A course with code " + request.code() + " already exists");
             }
         });
@@ -179,7 +180,7 @@ public class AcademicService {
             throw new BadRequestException("Roll number and full name are required");
         }
         students.findByRollNo(request.rollNo().trim()).ifPresent(existing -> {
-            if (existingId == null || !existing.getId().equals(existingId)) {
+            if (!Objects.equals(existing.getId(), existingId)) {
                 throw new ConflictException("A student with roll number " + request.rollNo() + " already exists");
             }
         });
