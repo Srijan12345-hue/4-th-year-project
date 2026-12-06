@@ -80,7 +80,7 @@ public class LibraryService {
 
     /** Mark a book as returned and update availability. */
     @Transactional
-    public Issue returnBook(Long issueId, Long userId) {
+    public Issue returnBook(Long issueId) {
         Issue issue = issues.findById(issueId).orElseThrow(() -> new NotFoundException("Issue " + issueId + " was not found"));
         if (issue.isReturned()) {
             throw new ConflictException("This issue has already been recorded as returned");
