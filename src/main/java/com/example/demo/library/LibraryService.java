@@ -4,14 +4,12 @@ import com.example.demo.analytics.AuditLogService;
 import com.example.demo.common.BadRequestException;
 import com.example.demo.common.NotFoundException;
 import com.example.demo.common.ConflictException;
-import com.example.demo.user.Role;
 import com.example.demo.user.User;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDate;
 import java.util.List;
-import java.util.Optional;
 
 @Service
 public class LibraryService {
@@ -111,49 +109,6 @@ public class LibraryService {
     @Transactional(readOnly = true)
     public List<Issue> userIssues(Long userId, String userType) {
         return issues.findByIssuedToIdAndIssuedToTypeOrderByIssueDateDesc(userId, userType);
-    }
-
-    /** Borrow a book for a user. */
-    @Transactional
-    public Issue borrowBook(Long bookId, Long userId, String userType, LocalDate dueDate) {
-        Book book = getBook(bookId);
-        if (!book.isActive() || book.getAvailableCopies() <= 0) {
-            throw new ConflictException("This book is currently unavailable");
-        }
-        // Check if user already has an active issue for this book
-        if (issues.findByBookIdAndReturnedOrderByIssueDateDesc(bookId, false).stream().anyMatch(i -> !i.isReturned() && i.getIssuedToId().equals(userId) && i.getIssuedToType().equals(userType))) {
-            throw new ConflictException("You already have an active issue for this book");
-        }
-        Issue issue = new Issue();
-        issue.setBookId(bookId);
-        issue.setIssuedToId(userId);
-        issue.setIssuedToType(userType);
-        issue.setDueDate(dueDate);
-        issue.setIssueDate(LocalDate.now());
-        Issue saved = issues.save(issue);
-        book.setAvailableCopies(book.getAvailableCopies() - 1);
-        books.save(book);
-        auditLog.record(userId != null ? null : User.class.cast(null), "BOOK_ISSUED", "library",
-                "Book ISBN " + book.getIsbn() + " issued to " + userType, "internal");
-        return saved;
-    }
-
-    /** Return a borrowed book. */
-    @Transactional
-    public Issue returnBookIssue(Long issueId, Long userId) {
-        Issue issue = issues.findById(issueId).orElseThrow(() -> new NotFoundException("Issue " + issueId + " was not found"));
-        if (issue.isReturned()) {
-            throw new ConflictException("This issue has already been recorded as returned");
-        }
-        issue.setReturned(true);
-        issue.setReturnDate(LocalDate.now());
-        Issue saved = issues.save(issue);
-        Book book = books.getReferenceById(issue.getBookId());
-        book.setAvailableCopies(book.getAvailableCopies() + 1);
-        books.save(book);
-        auditLog.record(userId != null ? null : User.class.cast(null), "BOOK_RETURNED", "library",
-                "Book ISBN " + book.getIsbn() + " returned", "internal");
-        return saved;
     }
 
     /** Add a new book (admin only) */

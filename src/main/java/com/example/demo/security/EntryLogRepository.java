@@ -12,8 +12,6 @@ public interface EntryLogRepository extends JpaRepository<EntryLog, Long> {
 
     List<EntryLog> findByGateAndTimestampBetweenOrderByTimestampDesc(String gate, LocalDateTime from, LocalDateTime to);
 
-    long countByGateAndTimestampAfter(String gate, LocalDateTime from);
-
     @Query("SELECT e FROM EntryLog e ORDER BY e.timestamp DESC")
     List<EntryLog> findRecentEntries(int limit);
 }

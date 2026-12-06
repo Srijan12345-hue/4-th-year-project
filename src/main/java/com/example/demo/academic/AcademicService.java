@@ -3,7 +3,6 @@ package com.example.demo.academic;
 import com.example.demo.common.BadRequestException;
 import com.example.demo.common.ConflictException;
 import com.example.demo.common.NotFoundException;
-import com.example.demo.user.Role;
 import com.example.demo.user.User;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -430,8 +429,5 @@ public class AcademicService {
     }
 
     public record EnrollmentRequest(Long studentId) {
-    }
-
-    public record RoleNames(List<Role> roles) {
     }
 }

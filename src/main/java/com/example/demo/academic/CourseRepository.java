@@ -9,9 +9,5 @@ public interface CourseRepository extends JpaRepository<Course, Long> {
 
     Optional<Course> findByCode(String code);
 
-    boolean existsByCode(String code);
-
     List<Course> findBySemester(int semester);
-
-    List<Course> findByFacultyId(Long facultyId);
 }

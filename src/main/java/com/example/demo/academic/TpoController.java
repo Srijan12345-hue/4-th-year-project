@@ -1,6 +1,5 @@
 package com.example.demo.academic;
 
-import com.example.demo.security.CurrentUser;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;

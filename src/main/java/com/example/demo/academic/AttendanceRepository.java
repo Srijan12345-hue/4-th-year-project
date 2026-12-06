@@ -17,6 +17,4 @@ public interface AttendanceRepository extends JpaRepository<Attendance, Long> {
     List<Attendance> findByStudentIdAndDateBetween(Long studentId, LocalDate from, LocalDate to);
 
     Optional<Attendance> findByStudentIdAndCourseIdAndDate(Long studentId, Long courseId, LocalDate date);
-
-    long countByStudentIdAndStatus(Long studentId, AttendanceStatus status);
 }

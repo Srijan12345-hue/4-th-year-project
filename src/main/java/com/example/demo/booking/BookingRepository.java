@@ -19,6 +19,4 @@ public interface BookingRepository extends JpaRepository<Booking, Long> {
     /** Bookings of one resource that overlap the given slot and are still live. */
     List<Booking> findByResourceIdAndStatusInAndStartTimeLessThanAndEndTimeGreaterThan(
             Long resourceId, Collection<BookingStatus> statuses, LocalDateTime end, LocalDateTime start);
-
-    long countByStatus(BookingStatus status);
 }

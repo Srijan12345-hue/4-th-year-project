@@ -13,7 +13,6 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
-import java.util.List;
 
 @Service
 public class AuthService {
@@ -82,11 +81,6 @@ public class AuthService {
         user.setPasswordHash(passwordEncoder.encode(newPassword));
         users.save(user);
         auditLog.record(user, "PASSWORD_CHANGED", "auth", "Password updated", "self-service");
-    }
-
-    @Transactional(readOnly = true)
-    public List<User> requireRoleRecipients(Role role) {
-        return users.findByRole(role);
     }
 
     @Transactional(readOnly = true)
