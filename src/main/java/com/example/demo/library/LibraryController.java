@@ -2,6 +2,7 @@ package com.example.demo.library;
 
 import com.example.demo.security.CurrentUser;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -44,7 +45,7 @@ public class LibraryController {
         return libraryService.getByIsbn(isbn);
     }
 
-    @PostMapping("/issue")
+    @PostMapping(value = "/issue", produces = MediaType.APPLICATION_JSON_VALUE)
     @PreAuthorize("hasAnyRole('STUDENT','FACULTY','ADMIN')")
     public ResponseEntity<Issue> issue(@RequestBody LibraryIssueRequest request) {
         return ResponseEntity.status(HttpStatus.CREATED).body(libraryService.issueBook(request.bookId(),
@@ -82,7 +83,7 @@ public class LibraryController {
                                     String coverImageUrl, String driveLink) {
     }
 
-    @PostMapping("/books")
+    @PostMapping(value = "/books", produces = MediaType.APPLICATION_JSON_VALUE)
     @PreAuthorize("hasAnyRole('ADMIN')")
     public ResponseEntity<Book> addBook(@RequestBody BookRequest request) {
         Book book = libraryService.addBook(request.isbn, request.title, request.author,
