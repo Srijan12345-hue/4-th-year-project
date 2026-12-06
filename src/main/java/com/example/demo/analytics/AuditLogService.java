@@ -31,18 +31,6 @@ public class AuditLogService {
         persistRecord(payload);
     }
 
-    /** Convenience for when you don't have a User object. */
-    @Transactional
-    public void record(String action, String module, String details, String ip) {
-        Map<String, Object> payload = new LinkedHashMap<>();
-        payload.put("timestamp", Instant.now().toString());
-        payload.put("action", action);
-        payload.put("module", module);
-        payload.put("details", details);
-        payload.put("ip", ip);
-        persistRecord(payload);
-    }
-
     @SuppressWarnings("unchecked")
     private void persistRecord(Map<String, Object> record) {
         // In a local setup we would append to a local ELK-backed file/Kafka topic.

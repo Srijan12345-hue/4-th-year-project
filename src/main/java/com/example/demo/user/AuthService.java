@@ -5,7 +5,6 @@ import com.example.demo.common.ApiException;
 import com.example.demo.common.BadRequestException;
 import com.example.demo.common.ConflictException;
 import com.example.demo.common.ForbiddenException;
-import com.example.demo.common.NotFoundException;
 import com.example.demo.security.JwtService;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -81,11 +80,6 @@ public class AuthService {
         user.setPasswordHash(passwordEncoder.encode(newPassword));
         users.save(user);
         auditLog.record(user, "PASSWORD_CHANGED", "auth", "Password updated", "self-service");
-    }
-
-    @Transactional(readOnly = true)
-    public User getById(Long id) {
-        return users.findById(id).orElseThrow(() -> new NotFoundException("User " + id + " was not found"));
     }
 
     public static String normalize(String email) {
