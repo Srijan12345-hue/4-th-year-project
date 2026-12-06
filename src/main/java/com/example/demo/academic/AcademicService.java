@@ -1,0 +1,437 @@
+package com.example.demo.academic;
+
+import com.example.demo.common.BadRequestException;
+import com.example.demo.common.ConflictException;
+import com.example.demo.common.NotFoundException;
+import com.example.demo.user.Role;
+import com.example.demo.user.User;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.time.LocalDate;
+import java.util.ArrayList;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.stream.Collectors;
+
+/** Academic hub: courses, students, enrollments, attendance, marks and reports (report section 5.2). */
+@Service
+public class AcademicService {
+
+    private final CourseRepository courses;
+    private final StudentRepository students;
+    private final FacultyRepository faculty;
+    private final EnrollmentRepository enrollments;
+    private final AttendanceRepository attendance;
+    private final MarkRepository marks;
+
+    public AcademicService(CourseRepository courses, StudentRepository students, FacultyRepository faculty,
+                           EnrollmentRepository enrollments, AttendanceRepository attendance, MarkRepository marks) {
+        this.courses = courses;
+        this.students = students;
+        this.faculty = faculty;
+        this.enrollments = enrollments;
+        this.attendance = attendance;
+        this.marks = marks;
+    }
+
+    // ------------------------------------------------------------------ courses
+
+    @Transactional(readOnly = true)
+    public List<Course> listCourses(Integer semester) {
+        return semester == null ? courses.findAll() : courses.findBySemester(semester);
+    }
+
+    @Transactional(readOnly = true)
+    public Course getCourse(Long id) {
+        return courses.findById(id).orElseThrow(() -> new NotFoundException("Course " + id + " was not found"));
+    }
+
+    @Transactional
+    public Course createCourse(CourseRequest request) {
+        validateCourse(request, null);
+        Course course = new Course();
+        apply(course, request);
+        return courses.save(course);
+    }
+
+    @Transactional
+    public Course updateCourse(Long id, CourseRequest request) {
+        Course course = getCourse(id);
+        validateCourse(request, id);
+        apply(course, request);
+        return courses.save(course);
+    }
+
+    @Transactional
+    public void deleteCourse(Long id) {
+        Course course = getCourse(id);
+        if (enrollments.countByCourseId(id) > 0) {
+            throw new ConflictException("Students are still enrolled in this course; unenroll them first");
+        }
+        courses.delete(course);
+    }
+
+    @Transactional
+    public Enrollment enroll(Long courseId, Long studentId) {
+        getCourse(courseId);
+        getStudent(studentId);
+        if (enrollments.existsByStudentIdAndCourseId(studentId, courseId)) {
+            throw new ConflictException("Student is already enrolled in this course");
+        }
+        Enrollment enrollment = new Enrollment();
+        enrollment.setCourseId(courseId);
+        enrollment.setStudentId(studentId);
+        return enrollments.save(enrollment);
+    }
+
+    @Transactional
+    public void unenroll(Long courseId, Long studentId) {
+        Enrollment enrollment = enrollments.findByStudentIdAndCourseId(studentId, courseId)
+                .orElseThrow(() -> new NotFoundException("This student is not enrolled in the course"));
+        enrollments.delete(enrollment);
+    }
+
+    @Transactional(readOnly = true)
+    public List<Student> courseStudents(Long courseId) {
+        getCourse(courseId);
+        return enrollments.findByCourseId(courseId).stream()
+                .map(enrollment -> students.findById(enrollment.getStudentId()).orElse(null))
+                .filter(student -> student != null)
+                .toList();
+    }
+
+    private void validateCourse(CourseRequest request, Long existingId) {
+        if (request == null) {
+            throw new BadRequestException("A course payload is required");
+        }
+        if (isBlank(request.code()) || isBlank(request.name())) {
+            throw new BadRequestException("Course code and name are required");
+        }
+        courses.findByCode(request.code().trim()).ifPresent(existing -> {
+            if (existingId == null || !existing.getId().equals(existingId)) {
+                throw new ConflictException("A course with code " + request.code() + " already exists");
+            }
+        });
+        if (request.semester() != null && (request.semester() < 1 || request.semester() > 12)) {
+            throw new BadRequestException("Semester must be between 1 and 12");
+        }
+        if (request.credits() != null && (request.credits() < 1 || request.credits() > 10)) {
+            throw new BadRequestException("Credits must be between 1 and 10");
+        }
+    }
+
+    private void apply(Course course, CourseRequest request) {
+        course.setCode(request.code().trim());
+        course.setName(request.name().trim());
+        course.setFacultyId(request.facultyId());
+        course.setSemester(request.semester() == null ? 1 : request.semester());
+        course.setCredits(request.credits() == null ? 3 : request.credits());
+        course.setDepartment(request.department());
+    }
+
+    // ----------------------------------------------------------------- students
+
+    @Transactional(readOnly = true)
+    public List<Student> listStudents(Integer semester) {
+        return semester == null ? students.findAll() : students.findBySemester(semester);
+    }
+
+    @Transactional(readOnly = true)
+    public Student getStudent(Long id) {
+        return students.findById(id).orElseThrow(() -> new NotFoundException("Student " + id + " was not found"));
+    }
+
+    @Transactional(readOnly = true)
+    public Student studentForUser(User user) {
+        return students.findByUserId(user.getId())
+                .orElseThrow(() -> new NotFoundException("No student record is linked to this account"));
+    }
+
+    @Transactional
+    public Student createStudent(StudentRequest request) {
+        validateStudent(request, null);
+        Student student = new Student();
+        apply(student, request);
+        return students.save(student);
+    }
+
+    @Transactional
+    public Student updateStudent(Long id, StudentRequest request) {
+        Student student = getStudent(id);
+        validateStudent(request, id);
+        apply(student, request);
+        return students.save(student);
+    }
+
+    @Transactional
+    public void deleteStudent(Long id) {
+        Student student = getStudent(id);
+        if (enrollments.countByStudentId(id) > 0) {
+            throw new ConflictException("Remove the student's enrollments before deleting the record");
+        }
+        students.delete(student);
+    }
+
+    private void validateStudent(StudentRequest request, Long existingId) {
+        if (request == null || isBlank(request.rollNo()) || isBlank(request.fullName())) {
+            throw new BadRequestException("Roll number and full name are required");
+        }
+        students.findByRollNo(request.rollNo().trim()).ifPresent(existing -> {
+            if (existingId == null || !existing.getId().equals(existingId)) {
+                throw new ConflictException("A student with roll number " + request.rollNo() + " already exists");
+            }
+        });
+        if (request.courseId() != null) {
+            getCourse(request.courseId());
+        }
+    }
+
+    private void apply(Student student, StudentRequest request) {
+        student.setRollNo(request.rollNo().trim());
+        student.setFullName(request.fullName().trim());
+        student.setEmail(request.email());
+        student.setUserId(request.userId());
+        student.setCourseId(request.courseId());
+        student.setSemester(request.semester() == null ? 1 : request.semester());
+        student.setDepartment(request.department());
+    }
+
+    // ------------------------------------------------------------------ faculty
+
+    @Transactional(readOnly = true)
+    public List<Faculty> listFaculty() {
+        return faculty.findAll();
+    }
+
+    @Transactional
+    public Faculty createFaculty(FacultyRequest request) {
+        if (request == null || isBlank(request.empId()) || isBlank(request.fullName())) {
+            throw new BadRequestException("Employee id and full name are required");
+        }
+        if (faculty.existsByEmpId(request.empId().trim())) {
+            throw new ConflictException("A faculty member with this employee id already exists");
+        }
+        Faculty member = new Faculty();
+        member.setEmpId(request.empId().trim());
+        member.setFullName(request.fullName().trim());
+        member.setUserId(request.userId());
+        member.setDepartment(request.department());
+        member.setDesignation(request.designation());
+        return faculty.save(member);
+    }
+
+    // --------------------------------------------------------------- attendance
+
+    @Transactional
+    public List<Attendance> markAttendance(List<AttendanceEntry> entries, User marker) {
+        if (entries == null || entries.isEmpty()) {
+            throw new BadRequestException("At least one attendance entry is required");
+        }
+        List<Attendance> saved = new ArrayList<>();
+        for (AttendanceEntry entry : entries) {
+            if (entry == null || entry.studentId() == null || entry.courseId() == null
+                    || entry.date() == null || entry.status() == null) {
+                throw new BadRequestException("Each entry needs studentId, courseId, date and status");
+            }
+            getStudent(entry.studentId());
+            getCourse(entry.courseId());
+            Attendance record = attendance
+                    .findByStudentIdAndCourseIdAndDate(entry.studentId(), entry.courseId(), entry.date())
+                    .orElseGet(Attendance::new);
+            record.setStudentId(entry.studentId());
+            record.setCourseId(entry.courseId());
+            record.setDate(entry.date());
+            record.setStatus(entry.status());
+            record.setRemarks(entry.remarks());
+            record.setMarkedById(marker == null ? null : marker.getId());
+            saved.add(attendance.save(record));
+        }
+        return saved;
+    }
+
+    @Transactional(readOnly = true)
+    public List<Attendance> attendanceRecords(Long studentId, Long courseId, LocalDate from, LocalDate to) {
+        List<Attendance> records;
+        if (studentId != null && courseId != null) {
+            records = attendance.findByStudentIdAndCourseId(studentId, courseId);
+        } else if (studentId != null) {
+            records = from != null && to != null
+                    ? attendance.findByStudentIdAndDateBetween(studentId, from, to)
+                    : attendance.findByStudentId(studentId);
+        } else if (courseId != null && from != null) {
+            records = attendance.findByCourseIdAndDate(courseId, from);
+        } else {
+            records = attendance.findAll();
+        }
+        return records.stream()
+                .filter(record -> studentId == null || studentId.equals(record.getStudentId()))
+                .filter(record -> courseId == null || courseId.equals(record.getCourseId()))
+                .filter(record -> from == null || !record.getDate().isBefore(from))
+                .filter(record -> to == null || !record.getDate().isAfter(to))
+                .toList();
+    }
+
+    @Transactional(readOnly = true)
+    public StudentReport.AttendanceSummary attendanceSummary(Long studentId, Long courseId) {
+        getStudent(studentId);
+        return summarise(attendanceRecords(studentId, courseId, null, null));
+    }
+
+    private StudentReport.AttendanceSummary summarise(List<Attendance> records) {
+        long present = records.stream().filter(r -> r.getStatus() == AttendanceStatus.PRESENT).count();
+        long late = records.stream().filter(r -> r.getStatus() == AttendanceStatus.LATE).count();
+        long absent = records.stream().filter(r -> r.getStatus() == AttendanceStatus.ABSENT).count();
+        long total = records.size();
+        double percentage = total == 0 ? 0 : round((present + late) * 100.0 / total);
+        return new StudentReport.AttendanceSummary(present, late, absent, total, percentage);
+    }
+
+    // -------------------------------------------------------------------- marks
+
+    @Transactional
+    public Mark addMark(MarkRequest request, User recorder) {
+        if (request == null || request.studentId() == null || request.courseId() == null) {
+            throw new BadRequestException("studentId, courseId, assessmentType and score are required");
+        }
+        if (isBlank(request.assessmentType())) {
+            throw new BadRequestException("assessmentType is required");
+        }
+        getStudent(request.studentId());
+        getCourse(request.courseId());
+        double maxScore = request.maxScore() == null ? 100 : request.maxScore();
+        if (maxScore <= 0) {
+            throw new BadRequestException("maxScore must be greater than zero");
+        }
+        if (request.score() == null || request.score() < 0 || request.score() > maxScore) {
+            throw new BadRequestException("score must be between 0 and maxScore (" + maxScore + ")");
+        }
+        Mark mark = new Mark();
+        mark.setStudentId(request.studentId());
+        mark.setCourseId(request.courseId());
+        mark.setAssessmentType(request.assessmentType().trim());
+        mark.setScore(request.score());
+        mark.setMaxScore(maxScore);
+        mark.setRecordedById(recorder == null ? null : recorder.getId());
+        return marks.save(mark);
+    }
+
+    @Transactional(readOnly = true)
+    public List<Mark> listMarks(Long studentId, Long courseId) {
+        if (studentId != null && courseId != null) {
+            return marks.findByStudentIdAndCourseId(studentId, courseId);
+        }
+        if (studentId != null) {
+            return marks.findByStudentId(studentId);
+        }
+        if (courseId != null) {
+            return marks.findByCourseId(courseId);
+        }
+        return marks.findAll();
+    }
+
+    @Transactional
+    public void deleteMark(Long id) {
+        Mark mark = marks.findById(id).orElseThrow(() -> new NotFoundException("Mark " + id + " was not found"));
+        marks.delete(mark);
+    }
+
+    // ------------------------------------------------------------------- report
+
+    @Transactional(readOnly = true)
+    public StudentReport studentReport(Long studentId, Integer semester) {
+        Student student = getStudent(studentId);
+        Set<Long> courseIds = new LinkedHashSet<>();
+        enrollments.findByStudentId(studentId).forEach(enrollment -> courseIds.add(enrollment.getCourseId()));
+        List<Mark> studentMarks = marks.findByStudentId(studentId);
+        studentMarks.forEach(mark -> courseIds.add(mark.getCourseId()));
+
+        Map<Long, List<Mark>> byCourse = studentMarks.stream()
+                .collect(Collectors.groupingBy(Mark::getCourseId));
+
+        List<StudentReport.CoursePerformance> rows = new ArrayList<>();
+        double total = 0;
+        int graded = 0;
+        for (Long courseId : courseIds) {
+            Course course = courses.findById(courseId).orElse(null);
+            if (course == null) {
+                continue;
+            }
+            if (semester != null && !semester.equals(course.getSemester())) {
+                continue;
+            }
+            List<Mark> courseMarks = byCourse.getOrDefault(courseId, List.of());
+            Double average = courseMarks.isEmpty() ? null : round(courseMarks.stream()
+                    .mapToDouble(mark -> mark.getScore() / mark.getMaxScore() * 100)
+                    .average()
+                    .orElse(0));
+            if (average != null) {
+                total += average;
+                graded++;
+            }
+            rows.add(new StudentReport.CoursePerformance(courseId, course.getCode(), course.getName(),
+                    course.getCredits(), average, courseMarks.size(), average == null ? "-" : grade(average)));
+        }
+
+        double overall = graded == 0 ? 0 : round(total / graded);
+        StudentReport.AttendanceSummary attendanceSummary = summarise(attendanceRecords(studentId, null, null, null));
+        return new StudentReport(student.getId(), student.getRollNo(), student.getFullName(), student.getDepartment(),
+                semester == null ? student.getSemester() : semester, rows, attendanceSummary, overall,
+                graded == 0 ? "-" : grade(overall));
+    }
+
+    public static String grade(double percentage) {
+        if (percentage >= 90) {
+            return "A+";
+        }
+        if (percentage >= 80) {
+            return "A";
+        }
+        if (percentage >= 70) {
+            return "B";
+        }
+        if (percentage >= 60) {
+            return "C";
+        }
+        if (percentage >= 50) {
+            return "D";
+        }
+        return "F";
+    }
+
+    private static double round(double value) {
+        return Math.round(value * 10.0) / 10.0;
+    }
+
+    private static boolean isBlank(String value) {
+        return value == null || value.isBlank();
+    }
+
+    // -------------------------------------------------------------- payloads
+
+    public record CourseRequest(String name, String code, Long facultyId, Integer semester, Integer credits,
+                                String department) {
+    }
+
+    public record StudentRequest(String rollNo, String fullName, String email, Long userId, Long courseId,
+                                 Integer semester, String department) {
+    }
+
+    public record FacultyRequest(String empId, String fullName, Long userId, String department, String designation) {
+    }
+
+    public record AttendanceEntry(Long studentId, Long courseId, LocalDate date, AttendanceStatus status,
+                                  String remarks) {
+    }
+
+    public record MarkRequest(Long studentId, Long courseId, String assessmentType, Double score, Double maxScore) {
+    }
+
+    public record EnrollmentRequest(Long studentId) {
+    }
+
+    public record RoleNames(List<Role> roles) {
+    }
+}

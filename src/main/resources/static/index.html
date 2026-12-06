@@ -1,0 +1,2431 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Smart Campus Management Frontend</title>
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+
+    :root {
+      --primary: #2c3e50;
+      --secondary: #34495e;
+      --accent: #3498db;
+      --success: #27ae60;
+      --warning: #f39c12;
+      --danger: #e74c3c;
+      --light: #ecf0f1;
+      --dark: #2c3e50;
+      --text: #333333;
+    }
+
+    body {
+      font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+      background-color: #f5f7fa;
+      color: var(--text);
+      min-height: 100vh;
+    }
+
+    .container {
+      max-width: 1200px;
+      margin: 0 auto;
+      padding: 20px;
+    }
+
+    /* Header */
+    header {
+      background: white;
+      padding: 20px 0;
+      margin: -20px -20px 20px;
+      box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+      position: sticky;
+      top: 0;
+      z-index: 100;
+    }
+
+    .header-content {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 20px;
+    }
+
+    .logo {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .logo-icon {
+      width: 40px;
+      height: 40px;
+      background: linear-gradient(135deg, var(--primary), var(--secondary));
+      border-radius: 8px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: white;
+      font-size: 1.2rem;
+      font-weight: bold;
+    }
+
+    .logo-text h1 {
+      font-size: 1.5rem;
+      color: var(--primary);
+    }
+
+    .logo-text p {
+      font-size: 0.85rem;
+      color: #666;
+    }
+
+    .user-info {
+      display: flex;
+      align-items: center;
+      gap: 15px;
+      background: var(--light);
+      padding: 8px 16px;
+      border-radius: 20px;
+      font-size: 0.85rem;
+    }
+
+    .user-avatar {
+      width: 32px;
+      height: 32px;
+      background: var(--primary);
+      border-radius: 50%;
+      color: white;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: bold;
+      min-width: 32px;
+      text-align: center;
+    }
+
+    /* Nav Tabs */
+    .nav-tabs {
+      background: white;
+      padding: 10px 0;
+      margin: -20px -20px 20px;
+      box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+      display: flex;
+      overflow-x: auto;
+      scrollbar-width: none;
+    }
+
+    .nav-tabs::-webkit-scrollbar {
+      display: none;
+    }
+
+    .nav-tab {
+      flex: 0 0 auto;
+      padding: 12px 24px;
+      background: none;
+      border: none;
+      color: #666;
+      font-size: 0.85rem;
+      font-weight: 500;
+      cursor: pointer;
+      transition: color 0.2s, border-bottom 0.2s;
+      white-space: nowrap;
+    }
+
+    .nav-tab:hover {
+      color: var(--primary);
+    }
+
+    .nav-tab.active {
+      color: var(--accent);
+      border-bottom: 2px solid var(--accent);
+    }
+
+    .nav-tab:focus-visible {
+      outline: 2px solid var(--accent);
+      outline-offset: 2px;
+    }
+
+    /* Sections */
+    section {
+      background: white;
+      margin-bottom: 24px;
+      border-radius: 8px;
+      overflow: hidden;
+      box-shadow: 0 1px 4px rgba(0,0,0,0.05);
+    }
+
+    section h2 {
+      padding: 16px 24px;
+      border-bottom: 1px solid #eee;
+      margin: 0;
+      font-size: 0.95rem;
+      font-weight: 600;
+      color: var(--primary);
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+    }
+
+    /* Tables */
+    .table-container {
+      width: 100%;
+      overflow-x: auto;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      min-width: 600px;
+    }
+
+    th {
+      background: var(--light);
+      padding: 12px 16px;
+      text-align: left;
+      font-size: 0.75rem;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      color: #666;
+      position: sticky;
+      top: 0;
+    }
+
+    td {
+      padding: 12px 16px;
+      border-bottom: 1px solid #f0f0f0;
+      transition: background 0.2s;
+    }
+
+    tr:hover td {
+      background: #fafafa;
+    }
+
+    tr:nth-child(even) td {
+      background: #fafafa;
+    }
+
+    /* Responsive */
+    @media (max-width: 768px) {
+      .table-container {
+        font-size: 0.7rem;
+      }
+      
+      th, td {
+        padding: 8px 6px;
+      }
+    }
+
+    /* Buttons */
+    .btn {
+      display: inline-block;
+      padding: 6px 12px;
+      border-radius: 4px;
+      font-size: 0.75rem;
+      font-weight: 500;
+      cursor: pointer;
+      border: none;
+      transition: all 0.2s;
+      text-decoration: none;
+    }
+
+    .btn-primary {
+      background: var(--accent);
+      color: white;
+    }
+
+    .btn-primary:hover {
+      background: #2980b9;
+    }
+
+    .btn-secondary {
+      background: #6c757d;
+      color: white;
+    }
+
+    .btn-success {
+      background: var(--success);
+      color: white;
+    }
+
+    .btn-warning {
+      background: var(--warning);
+      color: white;
+    }
+
+    .btn-danger {
+      background: var(--danger);
+      color: white;
+    }
+
+    .btn-small {
+      padding: 4px 8px;
+      font-size: 0.65rem;
+    }
+
+    /* Forms */
+    .form-group {
+      margin-bottom: 12px;
+    }
+
+    .form-group label {
+      display: block;
+      margin-bottom: 4px;
+      font-size: 0.75rem;
+      color: #555;
+    }
+
+    .form-group input,
+    .form-group select,
+    .form-group textarea {
+      width: 100%;
+      padding: 8px;
+      border: 1px solid #ddd;
+      border-radius: 4px;
+      font-size: 0.85rem;
+      box-sizing: border-box;
+    }
+
+    .form-group select {
+      appearance: none;
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%2364748b' stroke-width='2'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E");
+      background-repeat: no-repeat;
+      background-right: 12px center;
+      padding-right: 28px;
+    }
+
+    /* Modals */
+    .modal-overlay {
+      position: fixed;
+      top: 0;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      background: rgba(0,0,0,0.5);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      z-index: 1000;
+    }
+
+    .modal {
+      background: white;
+      padding: 24px;
+      border-radius: 8px;
+      width: 90%;
+      max-width: 500px;
+      max-height: 90vh;
+      overflow-y: auto;
+      animation: modalIn 0.3s ease-out;
+    }
+
+    @keyframes modalIn {
+      from { opacity: 0; transform: translateY(-20px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    .modal h3 {
+      margin-bottom: 16px;
+      padding-bottom: 16px;
+      border-bottom: 1px solid #eee;
+      font-size: 1.1rem;
+    }
+
+    .modal-close {
+      position: absolute;
+      top: 12px;
+      right: 12px;
+      width: 24px;
+      height: 24px;
+      background: none;
+      border: none;
+      font-size: 1.2rem;
+      cursor: pointer;
+      color: #666;
+    }
+
+    .modal-close:hover {
+      color: var(--danger);
+    }
+
+    /* Status badges */
+    .badge {
+      display: inline-block;
+      padding: 4px 8px;
+      border-radius: 10px;
+      font-size: 0.65rem;
+      font-weight: 600;
+      text-transform: uppercase;
+    }
+
+    .badge-active { background: #d5f5e3; color: var(--success); }
+    .book-cover { width: 40px; height: 56px; object-fit: cover; border-radius: 4px; display: block; }
+    .badge-inactive { background: #fadbd8; color: var(--danger); }
+    .badge-admin { background: #e8f4fd; color: var(--accent); }
+    .badge-faculty { background: #fff3e0; color: var(--warning); }
+    .badge-student { background: #eef2ff; color: #3182ce; }
+    .badge-security { background: #faf0e6; color: #8e44ad; }
+
+    /* Empty state */
+    .empty-state {
+      padding: 40px 20px;
+      text-align: center;
+      color: #666;
+    }
+
+    /* Alert */
+    .alert {
+      padding: 12px 16px;
+      border-radius: 4px;
+      margin-bottom: 16px;
+      display: none;
+    }
+
+    .alert-success { background: #d5f5e3; color: var(--success); border: 1px solid var(--success); }
+    .alert-error { background: #fadbd8; color: var(--danger); border: 1px solid var(--danger); }
+    .alert-info { background: #eef2ff; color: #3182ce; border: 1px solid #3182ce; }
+
+    /* Loading spinner */
+    .spinner {
+      width: 20px;
+      height: 20px;
+      border: 3px solid #f3f3f3;
+      border-top: 3px solid var(--accent);
+      border-radius: 50%;
+      animation: spin 1s linear infinite;
+      margin: 20px auto;
+    }
+
+    @keyframes spin {
+      to { transform: rotate(360deg); }
+    }
+
+    /* Tab content */
+    .tab-content {
+      display: none;
+    }
+
+    .tab-content.active {
+      display: block;
+    }
+
+    /* Status pill */
+    .status-pill {
+      display: inline-flex;
+      align-items: center;
+      padding: 4px 8px;
+      background: #e2e8f0;
+      border-radius: 10px;
+      font-size: 0.65rem;
+      color: #4a5568;
+    }
+
+    .status-dot {
+      width: 6px;
+      height: 6px;
+      background: #e2e8f0;
+      border-radius: 50%;
+      margin-right: 6px;
+      animation: pulse 2s ease-in-out infinite;
+    }
+
+    @keyframes pulse {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.5; }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="container header-content">
+      <div class="logo">
+        <div class="logo-icon">SC</div>
+        <div class="logo-text">
+          <h1>Smart Campus</h1>
+          <p>Management System</p>
+        </div>
+      </div>
+      <div class="user-info">
+        <div class="user-avatar">U</div>
+        <span id="username">Welcome, User</span>
+        <button class="btn btn-secondary btn-small" onclick="logout()">Sign out</button>
+      </div>
+    </div>
+  </header>
+
+  <div class="container">
+    <!-- Navigation Tabs -->
+    <div class="nav-tabs" id="navTabs">
+      <button class="nav-tab active" data-tab="users">Users</button>
+      <button class="nav-tab" data-tab="security">Security</button>
+      <button class="nav-tab" data-tab="notices">Notices</button>
+      <button class="nav-tab" data-tab="courses">Courses</button>
+      <button class="nav-tab" data-tab="attendance">Attendance</button>
+      <button class="nav-tab" data-tab="faculty">Faculty</button>
+      <button class="nav-tab" data-tab="reports">Reports</button>
+      <button class="nav-tab" data-tab="library">Library</button>
+      <button class="nav-tab" data-tab="events">Events</button>
+      <button class="nav-tab" data-tab="marks">Marks</button>
+      <button class="nav-tab" data-tab="students">Students</button>
+      <button class="nav-tab" data-tab="librarian">Librarian</button>
+      <button class="nav-tab" data-tab="tpo">TPO</button>
+    </div>
+
+    <!-- Main Content -->
+    <div id="mainContent" class="main-content"></div>
+  </div>
+
+  <!-- Login screen -->
+  <div class="modal-overlay" id="loginOverlay" style="display: none;">
+    <div class="modal" style="max-width: 380px;">
+      <h3>Sign in</h3>
+      <form id="loginForm">
+        <div class="form-group">
+          <label for="loginEmail">Email</label>
+          <input type="email" id="loginEmail" placeholder="you@campus.edu" autocomplete="username" required>
+        </div>
+        <div class="form-group">
+          <label for="loginPassword">Password</label>
+          <input type="password" id="loginPassword" autocomplete="current-password" required>
+        </div>
+        <p id="loginError" style="display: none; color: var(--danger); font-size: 0.75rem; margin-bottom: 12px;"></p>
+        <button type="submit" class="btn btn-primary">Sign in</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- Generic Modal -->
+  <div class="modal-overlay" id="modalOverlay" style="display: none;">
+    <div class="modal" id="modal">
+      <span class="modal-close" id="modalClose">&times;</span>
+      <h3 id="modalTitle">Modal Title</h3>
+      <div id="modalBody"></div>
+    </div>
+  </div>
+
+  <script>
+    // API Base URL - the page is served by Spring Boot, so use the same origin.
+    // Falls back to the local backend when the file is opened directly from disk.
+    const API_BASE = window.location.protocol === 'file:'
+      ? 'http://localhost:8082'
+      : window.location.origin;
+
+    // Current user state
+    let currentUser = null;
+
+    // Set once a 401 has been handled, so a burst of failed calls only resets once
+    let authExpired = false;
+
+    // Send the JWT with every API request
+    const rawFetch = window.fetch.bind(window);
+    window.fetch = async (input, init = {}) => {
+      const token = localStorage.getItem('authToken');
+      const headers = new Headers(init.headers || {});
+      if (token) headers.set('Authorization', `Bearer ${token}`);
+      const res = await rawFetch(input, { ...init, headers });
+      const url = typeof input === 'string' ? input : (input && input.url) || '';
+      if (res.status === 401 && !url.includes('/api/auth/login')) {
+        onUnauthorized();
+      }
+      return res;
+    };
+
+    // Forget the local session (token and cached user)
+    function clearSession() {
+      localStorage.removeItem('authToken');
+      localStorage.removeItem('currentUser');
+      currentUser = null;
+      document.getElementById('mainContent').innerHTML = '';
+      showCurrentUser();
+    }
+
+    // Drop the stale token and go back to the sign in screen
+    function onUnauthorized() {
+      if (authExpired) return;
+      authExpired = true;
+      clearSession();
+      showLogin();
+      showLoginError('Your session expired. Please sign in again.');
+    }
+
+    function showCurrentUser() {
+      const label = currentUser ? (currentUser.fullName || currentUser.email) : 'User';
+      document.getElementById('username').textContent = `Welcome, ${label}`;
+    }
+
+    // Initialize
+    document.addEventListener('DOMContentLoaded', () => {
+      const storedUser = localStorage.getItem('currentUser');
+      if (storedUser) {
+        currentUser = JSON.parse(storedUser);
+        showCurrentUser();
+      }
+
+      setupTabNavigation();
+      // The close button is re-rendered with each modal, so catch its clicks on the overlay
+      document.getElementById('modalOverlay').addEventListener('click', (e) => {
+        if (e.target.classList.contains('modal-close')) closeModal();
+      });
+      document.getElementById('loginForm').addEventListener('submit', (e) => {
+        e.preventDefault();
+        login();
+      });
+
+      if (localStorage.getItem('authToken')) {
+        verifySession();
+      } else {
+        showLogin();
+      }
+    });
+
+    // A token left in localStorage only counts once the server accepts it,
+    // so an expired token or a stale cached user cannot open the app.
+    async function verifySession() {
+      const token = localStorage.getItem('authToken');
+      if (!token) {
+        showLogin();
+        return;
+      }
+      try {
+        const res = await rawFetch(`${API_BASE}/api/auth/me`, {
+          headers: { Authorization: `Bearer ${token}` }
+        });
+        if (!res.ok) {
+          clearSession();
+          showLogin();
+          return;
+        }
+        currentUser = await res.json();
+        localStorage.setItem('currentUser', JSON.stringify(currentUser));
+        authExpired = false;
+        showCurrentUser();
+        await loadAllData();
+      } catch (err) {
+        showLogin();
+        showLoginError('Cannot reach the backend. Is it running?');
+      }
+    }
+
+    function showLogin() {
+      document.getElementById('loginOverlay').style.display = 'flex';
+    }
+
+    function showLoginError(message) {
+      const errorEl = document.getElementById('loginError');
+      errorEl.textContent = message;
+      errorEl.style.display = 'block';
+    }
+
+    async function login() {
+      const email = document.getElementById('loginEmail').value.trim();
+      const password = document.getElementById('loginPassword').value;
+      const errorEl = document.getElementById('loginError');
+      errorEl.style.display = 'none';
+
+      try {
+        const res = await rawFetch(`${API_BASE}/api/auth/login`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ email, password })
+        });
+
+        if (!res.ok) {
+          showLoginError('Invalid email or password.');
+          return;
+        }
+
+        const data = await res.json();
+        authExpired = false;
+        localStorage.setItem('authToken', data.token);
+        currentUser = data.user;
+        localStorage.setItem('currentUser', JSON.stringify(currentUser));
+        showCurrentUser();
+        document.getElementById('loginOverlay').style.display = 'none';
+        await loadAllData();
+      } catch (err) {
+        showLoginError('Cannot reach the backend. Is it running?');
+      }
+    }
+
+    function logout() {
+      clearSession();
+      document.getElementById('loginEmail').value = '';
+      document.getElementById('loginPassword').value = '';
+      document.getElementById('loginError').style.display = 'none';
+      showLogin();
+    }
+
+    // Setup tab navigation
+    function setupTabNavigation() {
+      const tabs = document.querySelectorAll('.nav-tab');
+      
+      // Determine initial active tab based on user role
+      const initialTab = getInitialTabForRole();
+      
+      tabs.forEach(tab => {
+        tab.addEventListener('click', () => {
+          // Remove active class from all tabs
+          tabs.forEach(t => t.classList.remove('active'));
+          
+          // Add active class to clicked tab
+          tab.classList.add('active');
+          
+          // Load the corresponding section
+          const tabName = tab.dataset.tab;
+          loadSection(tabName);
+        });
+      });
+      
+      // Set the initial active tab
+      if (initialTab) {
+        const initialTabEl = document.querySelector(`.nav-tab[data-tab="${initialTab}"]`);
+        if (initialTabEl) {
+          tabs.forEach(t => t.classList.remove('active'));
+          initialTabEl.classList.add('active');
+          loadSection(initialTab);
+        }
+      }
+    }
+
+    // Determine the initial tab based on user role
+    function getInitialTabForRole() {
+      if (!currentUser) return null;
+      
+      // Admin sees all tabs
+      if (currentUser.role === 'ADMIN') return null;
+      
+      // Role-specific initial tabs
+      if (currentUser.role === 'STUDENT') return 'students';
+      if (currentUser.role === 'FACULTY') return 'faculty';
+      if (currentUser.role === 'TPO') return 'tpo';
+      if (currentUser.role === 'LIBRARIAN') return 'librarian';
+      
+      return null;
+    }
+
+    // Load all data on initial load
+    async function loadAllData() {
+      showLoading();
+      
+      try {
+        // Fetch user info
+        await fetchUserInfo();
+
+        // The token was rejected: the sign in screen is already showing
+        if (authExpired) return;
+
+        // Load all sections
+        await Promise.all([
+          loadUsersSection(),
+          loadSecuritySection(),
+          loadNoticesSection(),
+          loadCoursesSection(),
+          loadAttendanceSection(),
+          loadFacultySection(),
+          loadReportsSection(),
+          loadLibrarySection(),
+          loadStudentsSection(),
+          loadTPOSection(),
+          loadEventsSection(),
+          loadMarksSection(),
+          loadLibrarianSection()
+        ]);
+      } catch (error) {
+        console.error('Error loading data:', error);
+        showAlert('Error loading data. Please check if the backend is running.', 'error');
+      } finally {
+        hideLoading();
+      }
+    }
+
+    // Fetch user info
+    async function fetchUserInfo() {
+      try {
+        const res = await fetch(`${API_BASE}/api/auth/me`);
+        if (res.ok) {
+          currentUser = await res.json();
+          localStorage.setItem('currentUser', JSON.stringify(currentUser));
+          showCurrentUser();
+        }
+      } catch (e) {
+        // Ignore errors - the stored user is still shown
+      }
+    }
+
+    // Show loading state
+    function showLoading() {
+      document.getElementById('mainContent').innerHTML = `
+        <div id="loadingPlaceholder" style="text-align: center; padding: 40px;">
+          <div class="spinner"></div>
+          <p>Loading...</p>
+        </div>
+      `;
+    }
+
+    // Hide loading and show content
+    function hideLoading() {
+      const placeholder = document.getElementById('loadingPlaceholder');
+      if (placeholder) placeholder.remove();
+      loadSection('users');
+    }
+
+    // Show alert
+    // Show a message inside a section, keeping its heading
+    function setSectionMessage(section, message) {
+      const existing = section.querySelector('.empty-state');
+      if (existing) existing.remove();
+      const p = document.createElement('p');
+      p.className = 'empty-state';
+      p.textContent = message;
+      section.appendChild(p);
+    }
+
+    // Show alert
+    function showAlert(message, type = 'info') {
+      const alertDiv = document.createElement('div');
+      alertDiv.className = `alert alert-${type}`;
+      alertDiv.innerHTML = `<strong>${type.charAt(0).toUpperCase() + type.slice(1)}:</strong> ${message}`;
+      alertDiv.style.display = 'block';
+      
+      // Remove existing alerts
+      const existing = document.querySelector('.alert');
+      if (existing) existing.remove();
+      
+      // Insert at the top of main content area
+      const content = document.getElementById('mainContent');
+      if (content.firstElementChild && !content.firstElementChild.classList.contains('table-container')) {
+        content.insertBefore(alertDiv, content.firstElementChild);
+      } else {
+        content.insertBefore(alertDiv, content.firstChild);
+      }
+      
+      setTimeout(() => alertDiv.remove(), 5000);
+    }
+
+    // ===== Users Section =====
+    async function loadUsersSection() {
+      const content = createSection('Users');
+      
+      try {
+        const res = await fetch(`${API_BASE}/api/users`);
+        if (!res.ok) throw new Error('Failed to fetch users');
+        
+        const users = await res.json();
+        
+        if (users.length === 0) {
+          setSectionMessage(content, 'No users found');
+          return;
+        }
+        
+        const table = document.createElement('table');
+        const thead = document.createElement('thead');
+        const tbody = document.createElement('tbody');
+        
+        // Determine columns based on user roles
+        const columns = ['ID', 'Name', 'Email', 'Role', 'Status', 'Actions'];
+        
+        // Header row
+        const headerRow = document.createElement('tr');
+        columns.forEach(col => {
+          const th = document.createElement('th');
+          th.textContent = col;
+          thead.appendChild(th);
+        });
+        table.appendChild(thead);
+        
+        // Data rows
+        users.forEach(user => {
+          const row = document.createElement('tr');
+          
+          const idCell = document.createElement('td');
+          idCell.textContent = user.id;
+          row.appendChild(idCell);
+          
+          const nameCell = document.createElement('td');
+          nameCell.textContent = user.fullName || user.name || 'N/A';
+          row.appendChild(nameCell);
+          
+          const emailCell = document.createElement('td');
+          emailCell.textContent = user.email || 'N/A';
+          row.appendChild(emailCell);
+          
+          const roleCell = document.createElement('td');
+          const badgeClass = getRoleBadgeClass(user.role);
+          const badge = document.createElement('span');
+          badge.className = `badge ${badgeClass}`;
+          badge.textContent = user.role || 'N/A';
+          roleCell.appendChild(badge);
+          row.appendChild(roleCell);
+          
+          const statusCell = document.createElement('td');
+          const statusClass = user.active ? 'badge-active' : 'badge-inactive';
+          const statusBadge = document.createElement('span');
+          statusBadge.className = `badge ${statusClass}`;
+          statusBadge.textContent = user.active ? 'Active' : 'Inactive';
+          statusCell.appendChild(statusBadge);
+          row.appendChild(statusCell);
+          
+          const actionsCell = document.createElement('td');
+          
+          // Edit button (for admin)
+          if (currentUser && currentUser.role === 'ADMIN') {
+            const editBtn = document.createElement('button');
+            editBtn.className = 'btn btn-secondary btn-small';
+            editBtn.textContent = 'Edit';
+            editBtn.onclick = () => openUserModal(user.id);
+            actionsCell.appendChild(editBtn);
+          }
+          
+          // Delete button (for admin)
+          if (currentUser && currentUser.role === 'ADMIN') {
+            const deleteBtn = document.createElement('button');
+            deleteBtn.className = 'btn btn-danger btn-small';
+            deleteBtn.textContent = 'Delete';
+            deleteBtn.onclick = () => deleteUser(user.id);
+            actionsCell.appendChild(deleteBtn);
+          }
+          
+          row.appendChild(actionsCell);
+          tbody.appendChild(row);
+        });
+        
+        table.appendChild(tbody);
+        content.appendChild(table);
+        
+      } catch (error) {
+        setSectionMessage(content, 'Error loading users');
+      }
+    }
+
+    // Get role badge class
+    function getRoleBadgeClass(role) {
+      const classes = {
+        'ADMIN': 'admin',
+        'FACULTY': 'faculty',
+        'STUDENT': 'student',
+        'SECURITY': 'security'
+      };
+      return classes[role] || 'student';
+    }
+
+    // ===== Security/EntryLog Section =====
+    async function loadSecuritySection() {
+      const content = createSection('Security & Entry Logs');
+      
+      try {
+        // Fetch recent entries
+        const res = await fetch(`${API_BASE}/api/security/recent/10`);
+        if (!res.ok) throw new Error('Failed to fetch security logs');
+        
+        const entries = await res.json();
+        
+        if (entries.length === 0) {
+          setSectionMessage(content, 'No entry logs found');
+          return;
+        }
+        
+        const table = document.createElement('table');
+        const thead = document.createElement('thead');
+        const tbody = document.createElement('tbody');
+        
+        const columns = ['ID', 'Action', 'Gate', 'Purpose', 'User', 'Timestamp', 'Actions'];
+        
+        const headerRow = document.createElement('tr');
+        columns.forEach(col => {
+          const th = document.createElement('th');
+          th.textContent = col;
+          thead.appendChild(th);
+        });
+        table.appendChild(thead);
+        
+        entries.forEach(entry => {
+          const row = document.createElement('tr');
+          
+          const idCell = document.createElement('td');
+          idCell.textContent = entry.id;
+          row.appendChild(idCell);
+          
+          const actionCell = document.createElement('td');
+          const actionClass = entry.action.toLowerCase().includes('entry') ? 'badge-active' : 'badge-info';
+          const actionBadge = document.createElement('span');
+          actionBadge.className = `badge ${actionClass}`;
+          actionBadge.textContent = entry.action;
+          actionCell.appendChild(actionBadge);
+          row.appendChild(actionCell);
+          
+          const gateCell = document.createElement('td');
+          gateCell.textContent = entry.gate || 'N/A';
+          row.appendChild(gateCell);
+          
+          const purposeCell = document.createElement('td');
+          purposeCell.textContent = entry.purpose || 'N/A';
+          row.appendChild(purposeCell);
+          
+          const userCell = document.createElement('td');
+          userCell.textContent = entry.userEmail || entry.userName || 'N/A';
+          row.appendChild(userCell);
+          
+          const timestampCell = document.createElement('td');
+          timestampCell.textContent = entry.timestamp ? new Date(entry.timestamp).toLocaleString() : 'N/A';
+          row.appendChild(timestampCell);
+          
+          const actionsCell = document.createElement('td');
+          
+          const detailBtn = document.createElement('button');
+          detailBtn.className = 'btn btn-secondary btn-small';
+          detailBtn.textContent = 'Detail';
+          detailBtn.onclick = () => showEntryDetail(entry);
+          actionsCell.appendChild(detailBtn);
+          
+          row.appendChild(actionsCell);
+          tbody.appendChild(row);
+        });
+        
+        table.appendChild(tbody);
+        content.appendChild(table);
+        
+        // Also fetch by-gate data
+        await loadByGateData();
+        
+      } catch (error) {
+        setSectionMessage(content, 'Error loading security logs');
+      }
+    }
+
+    // Load by-gate data
+    async function loadByGateData() {
+      const res = await fetch(`${API_BASE}/api/security/by-gate?gate=Main Gate&from=2024-01-01T00:00:00&to=2024-12-31T23:59:59`);
+      // Ignore errors for this optional data
+    }
+
+    // Show entry detail
+    function showEntryDetail(entry) {
+      const modal = document.getElementById('modal');
+      modal.innerHTML = `
+        <h3>Entry Log Detail</h3>
+        <p><strong>ID:</strong> ${entry.id}</p>
+        <p><strong>Action:</strong> ${entry.action}</p>
+        <p><strong>Gate:</strong> ${entry.gate || 'N/A'}</p>
+        <p><strong>Purpose:</strong> ${entry.purpose || 'N/A'}</p>
+        <p><strong>User:</strong> ${entry.userEmail || entry.userName || 'N/A'}</p>
+        <p><strong>IP Address:</strong> ${entry.ipAddress || 'N/A'}</p>
+        <p><strong>Timestamp:</strong> ${entry.timestamp ? new Date(entry.timestamp).toLocaleString() : 'N/A'}</p>
+      `;
+      document.getElementById('modalOverlay').style.display = 'flex';
+    }
+
+    // ===== Notices Section =====
+    async function loadNoticesSection() {
+      const content = createSection('Notices');
+      
+      try {
+        const res = await fetch(`${API_BASE}/api/notices`);
+        if (!res.ok) throw new Error('Failed to fetch notices');
+        
+        const notices = await res.json();
+        
+        const section = content;
+        
+        if (notices.length === 0) {
+          setSectionMessage(section, 'No visible notices');
+          return;
+        }
+        
+        // Create list
+        const ul = document.createElement('ul');
+        ul.style.padding = '12px 16px';
+        
+        notices.forEach(notice => {
+          const li = document.createElement('li');
+          li.style.marginBottom = '12px';
+          li.style.paddingBottom = '12px';
+          li.style.borderBottom = '1px solid #eee';
+          
+          const titleEl = document.createElement('strong');
+          titleEl.textContent = notice.title || 'Untitled';
+          
+          const bodyEl = document.createElement('p');
+          bodyEl.style.fontSize = '0.85rem';
+          bodyEl.textContent = notice.content ? notice.content.substring(0, 100) + (notice.content.length > 100 ? '...' : '') : 'No content';
+          
+          const metaEl = document.createElement('small');
+          metaEl.style.color = '#666';
+          metaEl.textContent = `Posted: ${new Date().toLocaleDateString()}`;
+          
+          li.appendChild(titleEl);
+          li.appendChild(document.createElement('br'));
+          li.appendChild(bodyEl);
+          li.appendChild(document.createElement('br'));
+          li.appendChild(metaEl);
+          ul.appendChild(li);
+        });
+        
+        section.appendChild(ul);
+        
+      } catch (error) {
+        setSectionMessage(content, 'Error loading notices');
+      }
+    }
+
+    // ===== Courses Section =====
+    async function loadCoursesSection() {
+      const content = createSection('Courses');
+      
+      try {
+        const res = await fetch(`${API_BASE}/api/courses`);
+        if (!res.ok) throw new Error('Failed to fetch courses');
+        
+        const courses = await res.json();
+        
+        const section = content;
+        
+        if (courses.length === 0) {
+          setSectionMessage(section, 'No courses found');
+          return;
+        }
+        
+        const table = document.createElement('table');
+        const thead = document.createElement('thead');
+        const tbody = document.createElement('tbody');
+        
+        const columns = ['ID', 'Code', 'Title', 'Semester', 'Students', 'Actions'];
+        
+        const headerRow = document.createElement('tr');
+        columns.forEach(col => {
+          const th = document.createElement('th');
+          th.textContent = col;
+          thead.appendChild(th);
+        });
+        table.appendChild(thead);
+        
+        courses.forEach(course => {
+          const row = document.createElement('tr');
+          
+          const idCell = document.createElement('td');
+          idCell.textContent = course.id;
+          row.appendChild(idCell);
+          
+          const codeCell = document.createElement('td');
+          codeCell.textContent = course.code || 'N/A';
+          row.appendChild(codeCell);
+          
+          const titleCell = document.createElement('td');
+          titleCell.textContent = course.title || 'N/A';
+          row.appendChild(titleCell);
+          
+          const semesterCell = document.createElement('td');
+          semesterCell.textContent = course.semester || 'N/A';
+          row.appendChild(semesterCell);
+          
+          const studentsCell = document.createElement('td');
+          studentsCell.textContent = course.studentCount || 0;
+          row.appendChild(studentsCell);
+          
+          const actionsCell = document.createElement('td');
+          
+          if (currentUser && currentUser.role === 'ADMIN') {
+            const viewBtn = document.createElement('button');
+            viewBtn.className = 'btn btn-secondary btn-small';
+            viewBtn.textContent = 'View';
+            viewBtn.onclick = () => showCourseDetail(course.id);
+            actionsCell.appendChild(viewBtn);
+          }
+          
+          row.appendChild(actionsCell);
+          tbody.appendChild(row);
+        });
+        
+        table.appendChild(tbody);
+        section.appendChild(table);
+        
+      } catch (error) {
+        setSectionMessage(content, 'Error loading courses');
+      }
+    }
+
+    // Show course detail
+    function showCourseDetail(courseId) {
+      fetch(`${API_BASE}/api/courses/${courseId}`)
+        .then(res => res.json())
+        .then(course => {
+          const modal = document.getElementById('modal');
+          modal.innerHTML = `
+            <h3>Course Detail</h3>
+            <p><strong>Code:</strong> ${course.code}</p>
+            <p><strong>Title:</strong> ${course.title}</p>
+            <p><strong>Semester:</strong> ${course.semester}</p>
+            <p><strong>Description:</strong> ${course.description || 'N/A'}</p>
+          `;
+          document.getElementById('modalOverlay').style.display = 'flex';
+        })
+        .catch(() => showAlert('Error loading course detail', 'error'));
+    }
+
+    // ===== Attendance Section =====
+    async function loadAttendanceSection() {
+      const content = createSection('Attendance');
+      
+      try {
+        const res = await fetch(`${API_BASE}/api/attendance?studentId=&courseId=&from=&to=`);
+        if (!res.ok) throw new Error('Failed to fetch attendance');
+        
+        const attendance = await res.json();
+        
+        const section = content;
+        
+        if (attendance.length === 0) {
+          setSectionMessage(section, 'No attendance records found');
+          return;
+        }
+        
+        const table = document.createElement('table');
+        const thead = document.createElement('thead');
+        const tbody = document.createElement('tbody');
+        
+        const columns = ['ID', 'Student', 'Course', 'Date', 'Status', 'Actions'];
+        
+        const headerRow = document.createElement('tr');
+        columns.forEach(col => {
+          const th = document.createElement('th');
+          th.textContent = col;
+          thead.appendChild(th);
+        });
+        table.appendChild(thead);
+        
+        attendance.slice(0, 20).forEach(record => {
+          const row = document.createElement('tr');
+          
+          const idCell = document.createElement('td');
+          idCell.textContent = record.id;
+          row.appendChild(idCell);
+          
+          const studentCell = document.createElement('td');
+          studentCell.textContent = record.studentName || 'N/A';
+          row.appendChild(studentCell);
+          
+          const courseCell = document.createElement('td');
+          courseCell.textContent = record.courseTitle || 'N/A';
+          row.appendChild(courseCell);
+          
+          const dateCell = document.createElement('td');
+          dateCell.textContent = record.date ? new Date(record.date).toLocaleDateString() : 'N/A';
+          row.appendChild(dateCell);
+          
+          const statusCell = document.createElement('td');
+          const statusClass = record.status === 'Present' ? 'badge-active' : 'badge-warning';
+          const statusBadge = document.createElement('span');
+          statusBadge.className = `badge ${statusClass}`;
+          statusBadge.textContent = record.status;
+          statusCell.appendChild(statusBadge);
+          row.appendChild(statusCell);
+          
+          const actionsCell = document.createElement('td');
+          
+          row.appendChild(actionsCell);
+          tbody.appendChild(row);
+        });
+        
+        table.appendChild(tbody);
+        section.appendChild(table);
+        
+      } catch (error) {
+        setSectionMessage(content, 'Error loading attendance');
+      }
+    }
+
+    // ===== Faculty Section =====
+    async function loadFacultySection() {
+      const content = createSection('Faculty');
+      
+      try {
+        const res = await fetch(`${API_BASE}/api/faculty`);
+        if (!res.ok) throw new Error('Failed to fetch faculty');
+        
+        const faculty = await res.json();
+        
+        const section = content;
+        
+        if (faculty.length === 0) {
+          setSectionMessage(section, 'No faculty found');
+          return;
+        }
+        
+        const table = document.createElement('table');
+        const thead = document.createElement('thead');
+        const tbody = document.createElement('tbody');
+        
+        const columns = ['ID', 'Name', 'Department', 'Email', 'Actions'];
+        
+        const headerRow = document.createElement('tr');
+        columns.forEach(col => {
+          const th = document.createElement('th');
+          th.textContent = col;
+          thead.appendChild(th);
+        });
+        table.appendChild(thead);
+        
+        faculty.forEach(f => {
+          const row = document.createElement('tr');
+          
+          const idCell = document.createElement('td');
+          idCell.textContent = f.id;
+          row.appendChild(idCell);
+          
+          const nameCell = document.createElement('td');
+          nameCell.textContent = f.name || 'N/A';
+          row.appendChild(nameCell);
+          
+          const deptCell = document.createElement('td');
+          deptCell.textContent = f.department || 'N/A';
+          row.appendChild(deptCell);
+          
+          const emailCell = document.createElement('td');
+          emailCell.textContent = f.email || 'N/A';
+          row.appendChild(emailCell);
+          
+          const actionsCell = document.createElement('td');
+          
+          if (currentUser && currentUser.role === 'ADMIN') {
+            const editBtn = document.createElement('button');
+            editBtn.className = 'btn btn-secondary btn-small';
+            editBtn.textContent = 'Edit';
+            editBtn.onclick = () => showFacultyEditModal(f.id);
+            actionsCell.appendChild(editBtn);
+          }
+          
+          row.appendChild(actionsCell);
+          tbody.appendChild(row);
+        });
+        
+        table.appendChild(tbody);
+        section.appendChild(table);
+        
+      } catch (error) {
+        setSectionMessage(content, 'Error loading faculty');
+      }
+    }
+
+    // Show faculty edit modal
+    function showFacultyEditModal(facultyId) {
+      fetch(`${API_BASE}/api/faculty/${facultyId}`)
+        .then(res => res.json())
+        .then(f => {
+          const modal = document.getElementById('modal');
+          modal.innerHTML = `
+            <h3>Edit Faculty</h3>
+            <form id="facultyForm">
+              <div class="form-group">
+                <label>Name</label>
+                <input type="text" id="facultyName" value="${f.name || ''}" required>
+              </div>
+              <div class="form-group">
+                <label>Department</label>
+                <input type="text" id="facultyDept" value="${f.department || ''}" required>
+              </div>
+              <div class="form-group">
+                <label>Email</label>
+                <input type="email" id="facultyEmail" value="${f.email || ''}" required>
+              </div>
+              <button type="submit" class="btn btn-primary">Update</button>
+              <button type="button" class="btn btn-secondary" onclick="closeModal()">Cancel</button>
+            </form>
+          `;
+          document.getElementById('modalOverlay').style.display = 'flex';
+          
+          document.getElementById('facultyForm').addEventListener('submit', (e) => {
+            e.preventDefault();
+            updateFaculty(facultyId);
+          });
+        })
+        .catch(() => showAlert('Error loading faculty data', 'error'));
+    }
+
+    // Update faculty
+    function updateFaculty(facultyId) {
+      const name = document.getElementById('facultyName').value;
+      const dept = document.getElementById('facultyDept').value;
+      const email = document.getElementById('facultyEmail').value;
+      
+      fetch(`${API_BASE}/api/faculty/${facultyId}`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ name, department: dept, email })
+      })
+        .then(() => {
+          closeModal();
+          loadFacultySection();
+          showAlert('Faculty updated successfully', 'success');
+        })
+        .catch(() => showAlert('Error updating faculty', 'error'));
+    }
+
+    // ===== Reports Section =====
+    async function loadReportsSection() {
+      const content = createSection('Student Reports');
+      
+      try {
+        // For demo, fetch reports for a sample student or all students
+        const res = await fetch(`${API_BASE}/api/students`);
+        if (!res.ok) throw new Error('Failed to fetch students');
+        
+        const students = await res.json();
+        
+        const section = content;
+        
+        if (students.length === 0) {
+          setSectionMessage(section, 'No students found');
+          return;
+        }
+        
+        // Show reports for first few students
+        const table = document.createElement('table');
+        const thead = document.createElement('thead');
+        const tbody = document.createElement('tbody');
+        
+        const columns = ['Student ID', 'Name', 'Program', 'Actions'];
+        
+        const headerRow = document.createElement('tr');
+        columns.forEach(col => {
+          const th = document.createElement('th');
+          th.textContent = col;
+          thead.appendChild(th);
+        });
+        table.appendChild(thead);
+        
+        students.slice(0, 5).forEach(student => {
+          const row = document.createElement('tr');
+          
+          const idCell = document.createElement('td');
+          idCell.textContent = student.id;
+          row.appendChild(idCell);
+          
+          const nameCell = document.createElement('td');
+          nameCell.textContent = student.name || 'N/A';
+          row.appendChild(nameCell);
+          
+          const programCell = document.createElement('td');
+          programCell.textContent = student.program || 'N/A';
+          row.appendChild(programCell);
+          
+          const actionsCell = document.createElement('td');
+          
+          if (currentUser && currentUser.role === 'ADMIN') {
+            const viewBtn = document.createElement('button');
+            viewBtn.className = 'btn btn-secondary btn-small';
+            viewBtn.textContent = 'Report';
+            viewBtn.onclick = () => showStudentReport(student.id);
+            actionsCell.appendChild(viewBtn);
+          }
+          
+          row.appendChild(actionsCell);
+          tbody.appendChild(row);
+        });
+        
+        table.appendChild(tbody);
+        section.appendChild(table);
+        
+      } catch (error) {
+        setSectionMessage(content, 'Error loading reports');
+      }
+    }
+
+    // Show student report
+    function showStudentReport(studentId) {
+      fetch(`${API_BASE}/api/students/${studentId}/report`)
+        .then(res => res.json())
+        .then(report => {
+          const modal = document.getElementById('modal');
+          modal.innerHTML = `
+            <h3>Student Report - ${report.rollNo || studentId}</h3>
+            <p><strong>Name:</strong> ${report.name || 'N/A'}</p>
+            <p><strong>Program:</strong> ${report.program || 'N/A'}</p>
+            <p><strong>SGPA:</strong> ${report.sgpa || 'N/A'}</p>
+            <p><strong>Attendance %:</strong> ${report.attendancePercentage || 'N/A'}</p>
+            <button class="btn btn-secondary" onclick="closeModal()">Close</button>
+          `;
+          document.getElementById('modalOverlay').style.display = 'flex';
+        })
+        .catch(() => showAlert('Error loading report', 'error'));
+    }
+
+    // ===== Library Section =====
+    async function loadLibrarySection() {
+      // Re-rendering after add/update/delete must replace the old section, not stack a new one
+      document.querySelectorAll('#mainContent section[data-tab="library"]').forEach(s => s.remove());
+      const content = createSection('Library');
+
+      // Admin action bar: rendered before the table so it also works with an empty library
+      if (currentUser && currentUser.role === 'ADMIN') {
+        const toolbar = document.createElement('div');
+        toolbar.style.marginBottom = '12px';
+        const addBtn = document.createElement('button');
+        addBtn.className = 'btn btn-primary btn-small';
+        addBtn.textContent = 'Add New Book';
+        addBtn.onclick = () => openAddBookModal();
+        toolbar.appendChild(addBtn);
+        content.appendChild(toolbar);
+      }
+
+      try {
+        const res = await fetch(`${API_BASE}/api/library?query=`);
+        if (!res.ok) throw new Error('Failed to fetch books');
+        
+        const books = await res.json();
+        
+        const section = content;
+        
+        if (books.length === 0) {
+          setSectionMessage(section, 'No books found');
+          return;
+        }
+        
+        const table = document.createElement('table');
+        const thead = document.createElement('thead');
+        const tbody = document.createElement('tbody');
+        
+        const columns = ['ID', 'Cover', 'Name', 'Branch', 'Drive Link', 'Status', 'Actions'];
+        
+        const headerRow = document.createElement('tr');
+        columns.forEach(col => {
+          const th = document.createElement('th');
+          th.textContent = col;
+          thead.appendChild(th);
+        });
+        table.appendChild(thead);
+        
+        books.slice(0, 15).forEach(book => {
+          const row = document.createElement('tr');
+          
+          const idCell = document.createElement('td');
+          idCell.textContent = book.id;
+          row.appendChild(idCell);
+          
+          const coverCell = document.createElement('td');
+          if (book.coverImageUrl) {
+            const coverImg = document.createElement('img');
+            coverImg.src = book.coverImageUrl;
+            coverImg.alt = book.title || 'Book cover';
+            coverImg.className = 'book-cover';
+            coverCell.appendChild(coverImg);
+          } else {
+            coverCell.textContent = 'N/A';
+          }
+          row.appendChild(coverCell);
+
+          const titleCell = document.createElement('td');
+          titleCell.textContent = book.title || 'N/A';
+          row.appendChild(titleCell);
+          
+          const branchCell = document.createElement('td');
+          branchCell.textContent = book.branch || 'N/A';
+          row.appendChild(branchCell);
+
+          const driveCell = document.createElement('td');
+          if (book.driveLink) {
+            const driveAnchor = document.createElement('a');
+            driveAnchor.href = book.driveLink;
+            driveAnchor.target = '_blank';
+            driveAnchor.rel = 'noopener noreferrer';
+            driveAnchor.textContent = 'Open in Drive';
+            driveCell.appendChild(driveAnchor);
+          } else {
+            driveCell.textContent = 'N/A';
+          }
+          row.appendChild(driveCell);
+          
+          const isAvailable = (book.availableCopies ?? 0) > 0;
+          const availCell = document.createElement('td');
+          const availClass = isAvailable ? 'badge-active' : 'badge-warning';
+          const availBadge = document.createElement('span');
+          availBadge.className = `badge ${availClass}`;
+          availBadge.textContent = isAvailable ? `Available (${book.availableCopies})` : 'Issued';
+          availCell.appendChild(availBadge);
+          row.appendChild(availCell);
+          
+          const actionsCell = document.createElement('td');
+          
+          // Admin controls: Update, Delete book (Add lives in the toolbar above the table)
+          if (currentUser && currentUser.role === 'ADMIN') {
+            const updateBtn = document.createElement('button');
+            updateBtn.className = 'btn btn-info btn-small';
+            updateBtn.textContent = 'Update';
+            updateBtn.onclick = () => openUpdateBookModal(book.id);
+            actionsCell.appendChild(updateBtn);
+            
+            const deleteBtn = document.createElement('button');
+            deleteBtn.className = 'btn btn-danger btn-small';
+            deleteBtn.textContent = 'Delete';
+            deleteBtn.onclick = () => deleteBook(book.id);
+            actionsCell.appendChild(deleteBtn);
+          }
+          
+          // Student/Staff: Borrow/Return book
+          if (currentUser && currentUser.role !== 'ADMIN') {
+            const borrowBtn = document.createElement('button');
+            borrowBtn.className = `btn btn-${isAvailable ? 'success' : 'warning'} btn-small`;
+            borrowBtn.textContent = isAvailable ? 'Borrow' : 'Return';
+            borrowBtn.onclick = () => toggleBookIssue(book.id);
+            actionsCell.appendChild(borrowBtn);
+          }
+          
+          row.appendChild(actionsCell);
+          tbody.appendChild(row);
+        });
+        
+        table.appendChild(tbody);
+        section.appendChild(table);
+        
+      } catch (error) {
+        setSectionMessage(content, 'Error loading library');
+      }
+    }
+
+    // ===== Students Section =====
+    async function loadStudentsSection() {
+      const content = createSection('Students');
+      
+      try {
+        const res = await fetch(`${API_BASE}/api/students`);
+        if (!res.ok) throw new Error('Failed to fetch students');
+        
+        const students = await res.json();
+        
+        const section = content;
+        
+        if (students.length === 0) {
+          setSectionMessage(section, 'No students found');
+          return;
+        }
+        
+        const table = document.createElement('table');
+        const thead = document.createElement('thead');
+        const tbody = document.createElement('tbody');
+        
+        const columns = ['ID', 'Name', 'Program', 'Email', 'Actions'];
+        
+        const headerRow = document.createElement('tr');
+        columns.forEach(col => {
+          const th = document.createElement('th');
+          th.textContent = col;
+          thead.appendChild(th);
+        });
+        table.appendChild(thead);
+        
+        students.slice(0, 15).forEach(student => {
+          const row = document.createElement('tr');
+          
+          const idCell = document.createElement('td');
+          idCell.textContent = student.id;
+          row.appendChild(idCell);
+          
+          const nameCell = document.createElement('td');
+          nameCell.textContent = student.name || 'N/A';
+          row.appendChild(nameCell);
+          
+          const programCell = document.createElement('td');
+          programCell.textContent = student.program || 'N/A';
+          row.appendChild(programCell);
+          
+          const emailCell = document.createElement('td');
+          emailCell.textContent = student.email || 'N/A';
+          row.appendChild(emailCell);
+          
+          const actionsCell = document.createElement('td');
+          
+          if (currentUser && currentUser.role === 'ADMIN') {
+            const editBtn = document.createElement('button');
+            editBtn.className = 'btn btn-secondary btn-small';
+            editBtn.textContent = 'Edit';
+            editBtn.onclick = () => showStudentEditModal(student.id);
+            actionsCell.appendChild(editBtn);
+            
+            const deleteBtn = document.createElement('button');
+            deleteBtn.className = 'btn btn-danger btn-small';
+            deleteBtn.textContent = 'Delete';
+            deleteBtn.onclick = () => deleteStudent(student.id);
+            actionsCell.appendChild(deleteBtn);
+          }
+          
+          row.appendChild(actionsCell);
+          tbody.appendChild(row);
+        });
+        
+        table.appendChild(tbody);
+        section.appendChild(table);
+        
+      } catch (error) {
+        setSectionMessage(content, 'Error loading students');
+      }
+    }
+
+    // Show student edit modal
+    function showStudentEditModal(studentId) {
+      fetch(`${API_BASE}/api/students/${studentId}`)
+        .then(res => res.json())
+        .then(student => {
+          const modal = document.getElementById('modal');
+          modal.innerHTML = `
+            <h3>Edit Student</h3>
+            <form id="studentForm">
+              <div class="form-group">
+                <label>Name</label>
+                <input type="text" id="studentName" value="${student.name || ''}" required>
+              </div>
+              <div class="form-group">
+                <label>Program</label>
+                <input type="text" id="studentProgram" value="${student.program || ''}" required>
+              </div>
+              <div class="form-group">
+                <label>Email</label>
+                <input type="email" id="studentEmail" value="${student.email || ''}" required>
+              </div>
+              <button type="submit" class="btn btn-primary">Update</button>
+              <button type="button" class="btn btn-secondary" onclick="closeModal()">Cancel</button>
+            </form>
+          `;
+          document.getElementById('modalOverlay').style.display = 'flex';
+          
+          document.getElementById('studentForm').addEventListener('submit', (e) => {
+            e.preventDefault();
+            updateStudent(studentId);
+          });
+        })
+        .catch(() => showAlert('Error loading student data', 'error'));
+    }
+
+    // Update student
+    function updateStudent(studentId) {
+      const name = document.getElementById('studentName').value;
+      const program = document.getElementById('studentProgram').value;
+      const email = document.getElementById('studentEmail').value;
+      
+      fetch(`${API_BASE}/api/students/${studentId}`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ name, program, email })
+      })
+        .then(() => {
+          closeModal();
+          loadStudentsSection();
+          showAlert('Student updated successfully', 'success');
+        })
+        .catch(() => showAlert('Error updating student', 'error'));
+    }
+
+    // Delete student
+    function deleteStudent(studentId) {
+      if (confirm('Are you sure you want to delete this student?')) {
+        fetch(`${API_BASE}/api/students/${studentId}`, {
+          method: 'DELETE'
+        })
+        .then(() => {
+          loadStudentsSection();
+          showAlert('Student deleted successfully', 'success');
+        })
+        .catch(() => showAlert('Error deleting student', 'error'));
+      }
+    }
+
+    // ===== TPO Section =====
+    async function loadTPOSection() {
+      const content = createSection('TPO');
+      
+      try {
+        const res = await fetch(`${API_BASE}/api/tpo`);
+        if (!res.ok) throw new Error('Failed to fetch TPO data');
+        
+        const tpoData = await res.json();
+        
+        const section = content;
+        
+        if (tpoData.length === 0) {
+          setSectionMessage(section, 'No TPO data found');
+          return;
+        }
+        
+        const table = document.createElement('table');
+        const thead = document.createElement('thead');
+        const tbody = document.createElement('tbody');
+        
+        const columns = ['ID', 'Name', 'Company', 'Position', 'PlacementStatus', 'Actions'];
+        
+        const headerRow = document.createElement('tr');
+        columns.forEach(col => {
+          const th = document.createElement('th');
+          th.textContent = col;
+          thead.appendChild(th);
+        });
+        table.appendChild(thead);
+        
+        tpoData.slice(0, 15).forEach(tpo => {
+          const row = document.createElement('tr');
+          
+          const idCell = document.createElement('td');
+          idCell.textContent = tpo.id;
+          row.appendChild(idCell);
+          
+          const nameCell = document.createElement('td');
+          nameCell.textContent = tpo.name || 'N/A';
+          row.appendChild(nameCell);
+          
+          const companyCell = document.createElement('td');
+          companyCell.textContent = tpo.company || 'N/A';
+          row.appendChild(companyCell);
+          
+          const positionCell = document.createElement('td');
+          positionCell.textContent = tpo.position || 'N/A';
+          row.appendChild(positionCell);
+          
+          const statusCell = document.createElement('td');
+          const statusClass = tpo.placementStatus === 'Placed' ? 'badge-active' : 'badge-warning';
+          const statusBadge = document.createElement('span');
+          statusBadge.className = `badge ${statusClass}`;
+          statusBadge.textContent = tpo.placementStatus;
+          statusCell.appendChild(statusBadge);
+          row.appendChild(statusCell);
+          
+          const actionsCell = document.createElement('td');
+          
+          if (currentUser && currentUser.role === 'ADMIN') {
+            const detailBtn = document.createElement('button');
+            detailBtn.className = 'btn btn-secondary btn-small';
+            detailBtn.textContent = 'Detail';
+            detailBtn.onclick = () => showTPODetail(tpo.id);
+            actionsCell.appendChild(detailBtn);
+          }
+          
+          row.appendChild(actionsCell);
+          tbody.appendChild(row);
+        });
+        
+        table.appendChild(tbody);
+        section.appendChild(table);
+        
+      } catch (error) {
+        setSectionMessage(content, 'Error loading TPO');
+      }
+    }
+
+    // Show TPO detail
+    function showTPODetail(tpoId) {
+      fetch(`${API_BASE}/api/tpo/${tpoId}`)
+        .then(res => res.json())
+        .then(tpo => {
+          const modal = document.getElementById('modal');
+          modal.innerHTML = `
+            <h3>TPO Detail</h3>
+            <p><strong>Name:</strong> ${tpo.name || 'N/A'}</p>
+            <p><strong>Company:</strong> ${tpo.company || 'N/A'}</p>
+            <p><strong>Position:</strong> ${tpo.position || 'N/A'}</p>
+            <p><strong>Placement Status:</strong> ${tpo.placementStatus || 'N/A'}</p>
+            <button class="btn btn-secondary" onclick="closeModal()">Close</button>
+          `;
+          document.getElementById('modalOverlay').style.display = 'flex';
+        })
+        .catch(() => showAlert('Error loading TPO detail', 'error'));
+    }
+
+    // Load librarian section
+    async function loadLibrarianSection() {
+      const content = createSection('Librarian');
+      
+      try {
+        const res = await fetch(`${API_BASE}/api/librarians`);
+        if (!res.ok) throw new Error('Failed to fetch librarians');
+        
+        const librarians = await res.json();
+        
+        const section = content;
+        
+        if (librarians.length === 0) {
+          setSectionMessage(section, 'No librarians found');
+          return;
+        }
+        
+        const table = document.createElement('table');
+        const thead = document.createElement('thead');
+        const tbody = document.createElement('tbody');
+        
+        const columns = ['ID', 'Name', 'Department', 'Email', 'Actions'];
+        
+        const headerRow = document.createElement('tr');
+        columns.forEach(col => {
+          const th = document.createElement('th');
+          th.textContent = col;
+          thead.appendChild(th);
+        });
+        table.appendChild(thead);
+        
+        librarians.forEach(lib => {
+          const row = document.createElement('tr');
+          
+          const idCell = document.createElement('td');
+          idCell.textContent = lib.id;
+          row.appendChild(idCell);
+          
+          const nameCell = document.createElement('td');
+          nameCell.textContent = lib.name || 'N/A';
+          row.appendChild(nameCell);
+          
+          const deptCell = document.createElement('td');
+          deptCell.textContent = lib.department || 'N/A';
+          row.appendChild(deptCell);
+          
+          const emailCell = document.createElement('td');
+          emailCell.textContent = lib.email || 'N/A';
+          row.appendChild(emailCell);
+          
+          const actionsCell = document.createElement('td');
+          
+          if (currentUser && currentUser.role === 'ADMIN') {
+            const editBtn = document.createElement('button');
+            editBtn.className = 'btn btn-secondary btn-small';
+            editBtn.textContent = 'Edit';
+            editBtn.onclick = () => showLibrarianEditModal(lib.id);
+            actionsCell.appendChild(editBtn);
+          }
+          
+          row.appendChild(actionsCell);
+          tbody.appendChild(row);
+        });
+        
+        table.appendChild(tbody);
+        section.appendChild(table);
+        
+      } catch (error) {
+        setSectionMessage(content, 'Error loading librarians');
+      }
+    }
+
+    // Open modal to add a new book (admin only)
+    function openAddBookModal() {
+      const modal = document.getElementById('modal');
+      modal.innerHTML = `
+        <h3>Add New Book</h3>
+        <form id="addBookForm">
+          <div class="form-group">
+            <label>Branch</label>
+            <input type="text" id="addBranch" placeholder="e.g. CSE" required>
+          </div>
+          <div class="form-group">
+            <label>Name</label>
+            <input type="text" id="addTitle" required>
+          </div>
+          <div class="form-group">
+            <label>Year</label>
+            <input type="text" id="addYear" placeholder="e.g. 2nd Year">
+          </div>
+          <div class="form-group">
+            <label>Semester</label>
+            <input type="text" id="addSemester" placeholder="e.g. Semester 3">
+          </div>
+          <div class="form-group">
+            <label>Front Page Link</label>
+            <input type="url" id="addCoverImageUrl" placeholder="https://example.com/cover.jpg" required>
+          </div>
+          <div class="form-group">
+            <label>Drive Link</label>
+            <input type="url" id="addDriveLink" placeholder="https://drive.google.com/file/d/..." required>
+          </div>
+          <button type="submit" class="btn btn-primary">Add Book</button>
+          <button type="button" class="btn btn-secondary" onclick="closeModal()">Cancel</button>
+        </form>
+      `;
+      document.getElementById('modalOverlay').style.display = 'flex';
+      
+      document.getElementById('addBookForm').addEventListener('submit', (e) => {
+        e.preventDefault();
+        addBook(
+          document.getElementById('addBranch').value,
+          document.getElementById('addTitle').value,
+          document.getElementById('addYear').value,
+          document.getElementById('addSemester').value,
+          document.getElementById('addCoverImageUrl').value,
+          document.getElementById('addDriveLink').value
+        );
+      });
+    }
+
+    // Add a new book via API
+    async function addBook(branch, title, year, semester, coverImageUrl, driveLink) {
+      const res = await fetch(`${API_BASE}/api/library/books`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ branch, title, year, semester, coverImageUrl, driveLink }) 
+      });
+      
+      if (!res.ok) {
+        const err = await res.json();
+        showAlert('Error adding book: ' + (err.message || 'Unknown error'), 'error');
+        return;
+      }
+      
+      showAlert('Book added successfully', 'success');
+      closeModal();
+      loadLibrarySection();
+    }
+
+    // Open modal to update a book (admin only)
+    function openUpdateBookModal(bookId) {
+      fetch(`${API_BASE}/api/library/books/${bookId}`)
+        .then(res => {
+          if (!res.ok) throw new Error('Failed to load book');
+          return res.json();
+        })
+        .then(book => {
+          const modal = document.getElementById('modal');
+          modal.innerHTML = `
+            <h3>Update Book</h3>
+            <form id="updateBookForm">
+              <div class="form-group">
+                <label>Branch</label>
+                <input type="text" id="upBranch" value="${book.branch || ''}" required>
+              </div>
+              <div class="form-group">
+                <label>Name</label>
+                <input type="text" id="upTitle" value="${book.title || ''}" required>
+              </div>
+              <div class="form-group">
+                <label>Year</label>
+                <input type="text" id="upYear" value="${book.year || ''}" placeholder="e.g. 2nd Year">
+              </div>
+              <div class="form-group">
+                <label>Semester</label>
+                <input type="text" id="upSemester" value="${book.semester || ''}" placeholder="e.g. Semester 3">
+              </div>
+              <div class="form-group">
+                <label>Total Copies</label>
+                <input type="number" id="upTotalCopies" min="1" value="${book.totalCopies || 1}" required>
+              </div>
+              <div class="form-group">
+                <label>Front Page Link</label>
+                <input type="url" id="upCoverImageUrl" value="${book.coverImageUrl || ''}" placeholder="https://example.com/cover.jpg">
+              </div>
+              <div class="form-group">
+                <label>Drive Link</label>
+                <input type="url" id="upDriveLink" value="${book.driveLink || ''}" placeholder="https://drive.google.com/file/d/...">
+              </div>
+              <button type="submit" class="btn btn-primary">Update Book</button>
+              <button type="button" class="btn btn-secondary" onclick="closeModal()">Cancel</button>
+            </form>
+          `;
+          document.getElementById('modalOverlay').style.display = 'flex';
+          
+          document.getElementById('updateBookForm').addEventListener('submit', (e) => {
+            e.preventDefault();
+            updateBook(
+              bookId,
+              document.getElementById('upTitle').value,
+              parseInt(document.getElementById('upTotalCopies').value),
+              document.getElementById('upBranch').value,
+              document.getElementById('upYear').value,
+              document.getElementById('upSemester').value,
+              document.getElementById('upCoverImageUrl').value,
+              document.getElementById('upDriveLink').value
+            );
+          });
+        })
+        .catch(() => showAlert('Error loading book data', 'error'));
+    }
+
+    // Update a book via API
+    async function updateBook(id, title, totalCopies, branch, year, semester, coverImageUrl, driveLink) {
+      const res = await fetch(`${API_BASE}/api/library/books/${id}`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ title, totalCopies, branch, year, semester, coverImageUrl, driveLink }) 
+      });
+      
+      if (!res.ok) {
+        const err = await res.json();
+        showAlert('Error updating book: ' + (err.message || 'Unknown error'), 'error');
+        return;
+      }
+      
+      showAlert('Book updated successfully', 'success');
+      closeModal();
+      loadLibrarySection();
+    }
+
+    // Delete a book (admin only)
+    async function deleteBook(bookId) {
+      if (!confirm('Delete this book? This cannot be undone.')) return;
+
+      const res = await fetch(`${API_BASE}/api/library/books/${bookId}`, {
+        method: 'DELETE'
+      });
+
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({}));
+        showAlert('Error deleting book: ' + (err.message || `HTTP ${res.status}`), 'error');
+        return;
+      }
+
+      showAlert('Book deleted successfully', 'success');
+      loadLibrarySection();
+    }
+
+    // Toggle book issue/return
+    async function toggleBookIssue(bookId) {
+      try {
+        // Find out whether this user currently has the book, so we return instead of re-issuing
+        const mineRes = await fetch(`${API_BASE}/api/library/mine`);
+        if (!mineRes.ok) {
+          const err = await mineRes.json().catch(() => ({}));
+          showAlert('Error loading your borrowed books: ' + (err.message || `HTTP ${mineRes.status}`), 'error');
+          return;
+        }
+        const myIssues = await mineRes.json();
+        const activeIssue = Array.isArray(myIssues)
+          ? myIssues.find(i => i.bookId === bookId && !i.returned)
+          : null;
+
+        let res;
+        if (activeIssue) {
+          res = await fetch(`${API_BASE}/api/library/return/${activeIssue.id}`, { method: 'POST' });
+        } else {
+          res = await fetch(`${API_BASE}/api/library/issue`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              bookId,
+              userId: currentUser?.id,
+              userType: currentUser?.role,
+              dueDate: new Date(Date.now() + 14 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10)
+            })
+          });
+        }
+
+        if (!res.ok) {
+          const err = await res.json().catch(() => ({}));
+          const action = activeIssue ? 'Return' : 'Borrow';
+          showAlert(`${action} failed: ` + (err.message || `HTTP ${res.status}`), 'error');
+          return;
+        }
+
+        showAlert(activeIssue ? 'Book returned successfully' : 'Book issued successfully', 'success');
+        loadLibrarySection();
+      } catch (e) {
+        showAlert('Error updating book issue: ' + (e.message || 'network error'), 'error');
+      }
+    }
+
+    // ===== Events Section =====
+    async function loadEventsSection() {
+      const content = createSection('Events');
+      
+      try {
+        const res = await fetch(`${API_BASE}/api/events`);
+        if (!res.ok) throw new Error('Failed to fetch events');
+        
+        const events = await res.json();
+        
+        const section = content;
+        
+        if (events.length === 0) {
+          setSectionMessage(section, 'No events found');
+          return;
+        }
+        
+        const table = document.createElement('table');
+        const thead = document.createElement('thead');
+        const tbody = document.createElement('tbody');
+        
+        const columns = ['ID', 'Title', 'Date', 'Type', 'Actions'];
+        
+        const headerRow = document.createElement('tr');
+        columns.forEach(col => {
+          const th = document.createElement('th');
+          th.textContent = col;
+          thead.appendChild(th);
+        });
+        table.appendChild(thead);
+        
+        events.slice(0, 10).forEach(event => {
+          const row = document.createElement('tr');
+          
+          const idCell = document.createElement('td');
+          idCell.textContent = event.id;
+          row.appendChild(idCell);
+          
+          const titleCell = document.createElement('td');
+          titleCell.textContent = event.title || 'N/A';
+          row.appendChild(titleCell);
+          
+          const dateCell = document.createElement('td');
+          dateCell.textContent = event.startDateTime ? new Date(event.startDateTime).toLocaleDateString() : 'N/A';
+          row.appendChild(dateCell);
+          
+          const typeCell = document.createElement('td');
+          const typeClass = event.type.toLowerCase();
+          const typeBadge = document.createElement('span');
+          typeBadge.className = `badge ${typeClass}`;
+          typeBadge.textContent = event.type;
+          typeCell.appendChild(typeBadge);
+          row.appendChild(typeCell);
+          
+          const actionsCell = document.createElement('td');
+          
+          if (currentUser && (currentUser.role === 'ADMIN' || currentUser.role === 'FACULTY')) {
+            const editBtn = document.createElement('button');
+            editBtn.className = 'btn btn-secondary btn-small';
+            editBtn.textContent = 'Edit';
+            editBtn.onclick = () => showEventEditModal(event.id);
+            actionsCell.appendChild(editBtn);
+          }
+          
+          row.appendChild(actionsCell);
+          tbody.appendChild(row);
+        });
+        
+        table.appendChild(tbody);
+        section.appendChild(table);
+        
+      } catch (error) {
+        setSectionMessage(content, 'Error loading events');
+      }
+    }
+
+    // Show event edit modal
+    function showEventEditModal(eventId) {
+      fetch(`${API_BASE}/api/events/${eventId}`)
+        .then(res => res.json())
+        .then(event => {
+          const modal = document.getElementById('modal');
+          modal.innerHTML = `
+            <h3>Edit Event</h3>
+            <form id="eventForm">
+              <div class="form-group">
+                <label>Title</label>
+                <input type="text" id="eventTitle" value="${event.title || ''}" required>
+              </div>
+              <div class="form-group">
+                <label>Description</label>
+                <textarea id="eventDesc">${event.description || ''}</textarea>
+              </div>
+              <div class="form-group">
+                <label>Start Date</label>
+                <input type="datetime-local" id="eventStart" value="${event.startDateTime ? new Date(event.startDateTime).toISOString().slice(0, 16) : ''}" required>
+              </div>
+              <div class="form-group">
+                <label>End Date</label>
+                <input type="datetime-local" id="eventEnd" value="${event.endDateTime ? new Date(event.endDateTime).toISOString().slice(0, 16) : ''}" required>
+              </div>
+              <button type="submit" class="btn btn-primary">Update</button>
+              <button type="button" class="btn btn-secondary" onclick="closeModal()">Cancel</button>
+            </form>
+          `;
+          document.getElementById('modalOverlay').style.display = 'flex';
+          
+          document.getElementById('eventForm').addEventListener('submit', (e) => {
+            e.preventDefault();
+            updateEvent(eventId);
+          });
+        })
+        .catch(() => showAlert('Error loading event data', 'error'));
+    }
+
+    // Update event
+    function updateEvent(eventId) {
+      const title = document.getElementById('eventTitle').value;
+      const desc = document.getElementById('eventDesc').value;
+      const start = document.getElementById('eventStart').value;
+      const end = document.getElementById('eventEnd').value;
+      
+      fetch(`${API_BASE}/api/events/${eventId}`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ title, description: desc, startDateTime: start, endDateTime: end })
+      })
+        .then(() => {
+          closeModal();
+          loadEventsSection();
+          showAlert('Event updated successfully', 'success');
+        })
+        .catch(() => showAlert('Error updating event', 'error'));
+    }
+
+    // ===== Marks Section =====
+    async function loadMarksSection() {
+      const content = createSection('Marks');
+      
+      try {
+        const res = await fetch(`${API_BASE}/api/marks?studentId=&courseId=`);
+        if (!res.ok) throw new Error('Failed to fetch marks');
+        
+        const marks = await res.json();
+        
+        const section = content;
+        
+        if (marks.length === 0) {
+          setSectionMessage(section, 'No marks found');
+          return;
+        }
+        
+        const table = document.createElement('table');
+        const thead = document.createElement('thead');
+        const tbody = document.createElement('tbody');
+        
+        const columns = ['ID', 'Student', 'Course', 'Mark', 'Actions'];
+        
+        const headerRow = document.createElement('tr');
+        columns.forEach(col => {
+          const th = document.createElement('th');
+          th.textContent = col;
+          thead.appendChild(th);
+        });
+        table.appendChild(thead);
+        
+        marks.slice(0, 20).forEach(mark => {
+          const row = document.createElement('tr');
+          
+          const idCell = document.createElement('td');
+          idCell.textContent = mark.id;
+          row.appendChild(idCell);
+          
+          const studentCell = document.createElement('td');
+          studentCell.textContent = mark.studentName || 'N/A';
+          row.appendChild(studentCell);
+          
+          const courseCell = document.createElement('td');
+          courseCell.textContent = mark.courseTitle || 'N/A';
+          row.appendChild(courseCell);
+          
+          const markCell = document.createElement('td');
+          markCell.textContent = mark.mark || 'N/A';
+          row.appendChild(markCell);
+          
+          const actionsCell = document.createElement('td');
+          
+          row.appendChild(actionsCell);
+          tbody.appendChild(row);
+        });
+        
+        table.appendChild(tbody);
+        section.appendChild(table);
+        
+      } catch (error) {
+        setSectionMessage(content, 'Error loading marks');
+      }
+    }
+
+    // ===== Common Functions =====
+    
+    // Create a section with header
+    const TAB_KEYS = {
+      'Users': 'users',
+      'Security & Entry Logs': 'security',
+      'Notices': 'notices',
+      'Courses': 'courses',
+      'Attendance': 'attendance',
+      'Faculty': 'faculty',
+      'Student Reports': 'reports',
+      'Library': 'library',
+      'Events': 'events',
+      'Marks': 'marks'
+    };
+
+    function createSection(title) {
+      const contentDiv = document.getElementById('mainContent');
+      const section = document.createElement('section');
+      section.dataset.tab = TAB_KEYS[title] || title.toLowerCase();
+      const h2 = document.createElement('h2');
+      h2.textContent = title;
+      section.appendChild(h2);
+      contentDiv.appendChild(section);
+      return section;
+    }
+
+    // Show only the section for the given tab
+    function loadSection(tabName) {
+      document.querySelectorAll('#mainContent section').forEach(section => {
+        section.style.display = section.dataset.tab === tabName ? 'block' : 'none';
+      });
+    }
+
+    // Open user modal
+    function openUserModal(userId) {
+      fetch(`${API_BASE}/api/users/${userId}`)
+        .then(res => {
+          if (!res.ok) throw new Error('Failed to load user');
+          return res.json();
+        })
+        .then(user => {
+          const modal = document.getElementById('modal');
+          modal.innerHTML = `
+            <h3>Edit User - ${user.fullName || user.email}</h3>
+            <form id="userForm">
+              <p style="font-size: 0.85rem; margin-bottom: 12px;">
+                <strong>${user.fullName || 'N/A'}</strong><br>
+                <span style="color: #666;">${user.email || 'N/A'}</span>
+              </p>
+              <div class="form-group">
+                <label>Role</label>
+                <select id="userRole" required>
+                  ${['STUDENT', 'FACULTY', 'ADMIN', 'SECURITY', 'LIBRARIAN'].map(role =>
+                    `<option value="${role}" ${user.role === role ? 'selected' : ''}>${role.charAt(0) + role.slice(1).toLowerCase()}</option>`
+                  ).join('')}
+                </select>
+              </div>
+              <div class="form-group">
+                <label>Active</label>
+                <select id="userActive" required>
+                  <option value="true" ${user.active ? 'selected' : ''}>Yes</option>
+                  <option value="false" ${!user.active ? 'selected' : ''}>No</option>
+                </select>
+              </div>
+              <button type="submit" class="btn btn-primary">Update</button>
+              <button type="button" class="btn btn-secondary" onclick="closeModal()">Cancel</button>
+            </form>
+          `;
+          document.getElementById('modalOverlay').style.display = 'flex';
+          
+          document.getElementById('userForm').addEventListener('submit', (e) => {
+            e.preventDefault();
+            updateUser(user.id);
+          });
+        })
+        .catch(() => showAlert('Error loading user data', 'error'));
+    }
+
+    // Update user role and status (the API has no endpoint for name or email)
+    function updateUser(userId) {
+      const role = document.getElementById('userRole').value;
+      const active = document.getElementById('userActive').value === 'true';
+
+      Promise.all([
+        fetch(`${API_BASE}/api/users/${userId}/role?role=${encodeURIComponent(role)}`, { method: 'PATCH' }),
+        fetch(`${API_BASE}/api/users/${userId}/status?active=${active}`, { method: 'PATCH' })
+      ])
+        .then(responses => {
+          if (responses.some(res => !res.ok)) throw new Error('Update failed');
+          closeModal();
+          loadUsersSection();
+          showAlert('User updated successfully', 'success');
+        })
+        .catch(() => showAlert('Error updating user', 'error'));
+    }
+
+    // Delete user
+    function deleteUser(userId) {
+      if (confirm('Are you sure you want to delete this user?')) {
+        fetch(`${API_BASE}/api/users/${userId}`, { method: 'DELETE' })
+          .then(res => {
+            if (!res.ok) throw new Error('Delete failed');
+            loadUsersSection();
+            showAlert('User deleted successfully', 'success');
+          })
+          .catch(() => showAlert('Error deleting user', 'error'));
+      }
+    }
+
+    // Close modal
+    function closeModal() {
+      document.getElementById('modalOverlay').style.display = 'none';
+    }
+  </script>
+</body>
+</html>
