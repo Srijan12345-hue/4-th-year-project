@@ -13,6 +13,7 @@ import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.time.LocalDate;
@@ -46,10 +47,11 @@ public class LibraryController {
     }
 
     @PostMapping(value = "/issue", produces = MediaType.APPLICATION_JSON_VALUE)
+    @ResponseStatus(HttpStatus.CREATED)
     @PreAuthorize("hasAnyRole('STUDENT','FACULTY','ADMIN')")
-    public ResponseEntity<Issue> issue(@RequestBody LibraryIssueRequest request) {
-        return ResponseEntity.status(HttpStatus.CREATED).body(libraryService.issueBook(request.bookId(),
-                request.userId(), request.userType(), request.dueDate()));
+    public Issue issue(@RequestBody LibraryIssueRequest request) {
+        return libraryService.issueBook(request.bookId(), request.userId(), request.userType(),
+                request.dueDate());
     }
 
     @PostMapping("/return/{issueId}")
@@ -84,12 +86,12 @@ public class LibraryController {
     }
 
     @PostMapping(value = "/books", produces = MediaType.APPLICATION_JSON_VALUE)
+    @ResponseStatus(HttpStatus.CREATED)
     @PreAuthorize("hasAnyRole('ADMIN')")
-    public ResponseEntity<Book> addBook(@RequestBody BookRequest request) {
-        Book book = libraryService.addBook(request.isbn, request.title, request.author,
+    public Book addBook(@RequestBody BookRequest request) {
+        return libraryService.addBook(request.isbn, request.title, request.author,
                 request.totalCopies, request.department, request.branch, request.year, request.semester,
                 request.coverImageUrl, request.driveLink);
-        return ResponseEntity.status(HttpStatus.CREATED).body(book);
     }
 
     @GetMapping("/books/{id}")
