@@ -3,7 +3,11 @@ package com.example.demo.academic;
 import com.example.demo.common.BadRequestException;
 import com.example.demo.common.ConflictException;
 import com.example.demo.common.NotFoundException;
+import com.example.demo.user.AuthService;
+import com.example.demo.user.Role;
 import com.example.demo.user.User;
+import com.example.demo.user.UserRepository;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -26,15 +30,20 @@ public class AcademicService {
     private final EnrollmentRepository enrollments;
     private final AttendanceRepository attendance;
     private final MarkRepository marks;
+    private final UserRepository users;
+    private final PasswordEncoder passwordEncoder;
 
     public AcademicService(CourseRepository courses, StudentRepository students, FacultyRepository faculty,
-                           EnrollmentRepository enrollments, AttendanceRepository attendance, MarkRepository marks) {
+                           EnrollmentRepository enrollments, AttendanceRepository attendance, MarkRepository marks,
+                           UserRepository users, PasswordEncoder passwordEncoder) {
         this.courses = courses;
         this.students = students;
         this.faculty = faculty;
         this.enrollments = enrollments;
         this.attendance = attendance;
         this.marks = marks;
+        this.users = users;
+        this.passwordEncoder = passwordEncoder;
     }
 
     // ------------------------------------------------------------------ courses
@@ -155,7 +164,28 @@ public class AcademicService {
         validateStudent(request, null);
         Student student = new Student();
         apply(student, request);
+        student.setUserId(createStudentAccount(request));
         return students.save(student);
+    }
+
+    /**
+     * Every student record gets its own STUDENT login, so the student can sign in
+     * and land on their personal (read-only) portal.
+     */
+    private Long createStudentAccount(StudentRequest request) {
+        String email = AuthService.normalize(request.email());
+        if (request.password() == null || request.password().length() < 6) {
+            throw new BadRequestException("A password of at least 6 characters is required so the student can sign in");
+        }
+        if (users.existsByEmail(email)) {
+            throw new ConflictException("A user account with email " + email + " already exists");
+        }
+        User user = new User();
+        user.setEmail(email);
+        user.setFullName(request.fullName().trim());
+        user.setPasswordHash(passwordEncoder.encode(request.password()));
+        user.setRole(Role.STUDENT);
+        return users.save(user).getId();
     }
 
     @Transactional
@@ -163,7 +193,26 @@ public class AcademicService {
         Student student = getStudent(id);
         validateStudent(request, id);
         apply(student, request);
+        syncStudentAccount(student, request);
         return students.save(student);
+    }
+
+    /** Keeps the linked login in step with the student record's name and email. */
+    private void syncStudentAccount(Student student, StudentRequest request) {
+        if (student.getUserId() == null) {
+            return;
+        }
+        users.findById(student.getUserId()).ifPresent(user -> {
+            String email = AuthService.normalize(request.email());
+            if (!email.equals(user.getEmail())) {
+                if (users.existsByEmail(email)) {
+                    throw new ConflictException("A user account with email " + email + " already exists");
+                }
+                user.setEmail(email);
+            }
+            user.setFullName(request.fullName().trim());
+            users.save(user);
+        });
     }
 
     @Transactional
@@ -173,11 +222,19 @@ public class AcademicService {
             throw new ConflictException("Remove the student's enrollments before deleting the record");
         }
         students.delete(student);
+        if (student.getUserId() != null) {
+            users.findById(student.getUserId())
+                    .filter(user -> user.getRole() == Role.STUDENT)
+                    .ifPresent(users::delete);
+        }
     }
 
     private void validateStudent(StudentRequest request, Long existingId) {
         if (request == null || isBlank(request.rollNo()) || isBlank(request.fullName())) {
             throw new BadRequestException("Roll number and full name are required");
+        }
+        if (isBlank(request.email())) {
+            throw new BadRequestException("An email is required so the student can sign in");
         }
         students.findByRollNo(request.rollNo().trim()).ifPresent(existing -> {
             if (!Objects.equals(existing.getId(), existingId)) {
@@ -192,8 +249,10 @@ public class AcademicService {
     private void apply(Student student, StudentRequest request) {
         student.setRollNo(request.rollNo().trim());
         student.setFullName(request.fullName().trim());
-        student.setEmail(request.email());
-        student.setUserId(request.userId());
+        student.setEmail(AuthService.normalize(request.email()));
+        if (request.userId() != null) {
+            student.setUserId(request.userId());
+        }
         student.setCourseId(request.courseId());
         student.setSemester(request.semester() == null ? 1 : request.semester());
         student.setDepartment(request.department());
@@ -415,8 +474,8 @@ public class AcademicService {
                                 String department) {
     }
 
-    public record StudentRequest(String rollNo, String fullName, String email, Long userId, Long courseId,
-                                 Integer semester, String department) {
+    public record StudentRequest(String rollNo, String fullName, String email, String password, Long userId,
+                                 Long courseId, Integer semester, String department) {
     }
 
     public record FacultyRequest(String empId, String fullName, Long userId, String department, String designation) {
