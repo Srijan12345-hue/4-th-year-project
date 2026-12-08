@@ -293,7 +293,7 @@
       appearance: none;
       background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%2364748b' stroke-width='2'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E");
       background-repeat: no-repeat;
-      background-right: 12px center;
+      background-position: right 12px center;
       padding-right: 28px;
     }
 
@@ -452,7 +452,7 @@
         <div class="user-avatar">U</div>
         <span id="username">Welcome, User</span>
         <a class="btn btn-secondary btn-small" href="student.html">Student portal</a>
-        <button class="btn btn-secondary btn-small" onclick="logout()">Sign out</button>
+        <button type="button" class="btn btn-secondary btn-small" id="signOutBtn">Sign out</button>
       </div>
     </div>
   </header>
@@ -571,6 +571,7 @@
       document.getElementById('modalOverlay').addEventListener('click', (e) => {
         if (e.target.classList.contains('modal-close')) closeModal();
       });
+      document.getElementById('signOutBtn').addEventListener('click', logout);
       document.getElementById('loginForm').addEventListener('submit', (e) => {
         e.preventDefault();
         login();
@@ -607,7 +608,7 @@
         if (redirectStudentToPortal()) return;
         showCurrentUser();
         await loadAllData();
-      } catch (err) {
+      } catch {
         showLogin();
         showLoginError('Cannot reach the backend. Is it running?');
       }
@@ -660,7 +661,7 @@
         showCurrentUser();
         document.getElementById('loginOverlay').style.display = 'none';
         await loadAllData();
-      } catch (err) {
+      } catch {
         showLoginError('Cannot reach the backend. Is it running?');
       }
     }
@@ -765,7 +766,7 @@
           localStorage.setItem('currentUser', JSON.stringify(currentUser));
           showCurrentUser();
         }
-      } catch (e) {
+      } catch {
         // Ignore errors - the stored user is still shown
       }
     }
@@ -843,7 +844,6 @@
         const columns = ['ID', 'Name', 'Email', 'Role', 'Status', 'Actions'];
         
         // Header row
-        const headerRow = document.createElement('tr');
         columns.forEach(col => {
           const th = document.createElement('th');
           th.textContent = col;
@@ -910,7 +910,7 @@
         table.appendChild(tbody);
         content.appendChild(table);
         
-      } catch (error) {
+      } catch {
         setSectionMessage(content, 'Error loading users');
       }
     }
@@ -948,7 +948,6 @@
         
         const columns = ['ID', 'Action', 'Gate', 'Purpose', 'User', 'Timestamp', 'Actions'];
         
-        const headerRow = document.createElement('tr');
         columns.forEach(col => {
           const th = document.createElement('th');
           th.textContent = col;
@@ -1005,14 +1004,14 @@
         // Also fetch by-gate data
         await loadByGateData();
         
-      } catch (error) {
+      } catch {
         setSectionMessage(content, 'Error loading security logs');
       }
     }
 
     // Load by-gate data
     async function loadByGateData() {
-      const res = await fetch(`${API_BASE}/api/security/by-gate?gate=Main Gate&from=2024-01-01T00:00:00&to=2024-12-31T23:59:59`);
+      await await fetch(`${API_BASE}/api/security/by-gate?gate=Main Gate&from=2024-01-01T00:00:00&to=2024-12-31T23:59:59`);
       // Ignore errors for this optional data
     }
 
@@ -1080,7 +1079,7 @@
         
         section.appendChild(ul);
         
-      } catch (error) {
+      } catch {
         setSectionMessage(content, 'Error loading notices');
       }
     }
@@ -1108,7 +1107,6 @@
         
         const columns = ['ID', 'Code', 'Title', 'Semester', 'Students', 'Actions'];
         
-        const headerRow = document.createElement('tr');
         columns.forEach(col => {
           const th = document.createElement('th');
           th.textContent = col;
@@ -1156,7 +1154,7 @@
         table.appendChild(tbody);
         section.appendChild(table);
         
-      } catch (error) {
+      } catch {
         setSectionMessage(content, 'Error loading courses');
       }
     }
@@ -1202,7 +1200,6 @@
         
         const columns = ['ID', 'Student', 'Course', 'Date', 'Status', 'Actions'];
         
-        const headerRow = document.createElement('tr');
         columns.forEach(col => {
           const th = document.createElement('th');
           th.textContent = col;
@@ -1246,7 +1243,7 @@
         table.appendChild(tbody);
         section.appendChild(table);
         
-      } catch (error) {
+      } catch {
         setSectionMessage(content, 'Error loading attendance');
       }
     }
@@ -1274,7 +1271,6 @@
         
         const columns = ['ID', 'Name', 'Department', 'Email', 'Actions'];
         
-        const headerRow = document.createElement('tr');
         columns.forEach(col => {
           const th = document.createElement('th');
           th.textContent = col;
@@ -1318,7 +1314,7 @@
         table.appendChild(tbody);
         section.appendChild(table);
         
-      } catch (error) {
+      } catch {
         setSectionMessage(content, 'Error loading faculty');
       }
     }
@@ -1333,15 +1329,15 @@
             <h3>Edit Faculty</h3>
             <form id="facultyForm">
               <div class="form-group">
-                <label>Name</label>
+                <label for="facultyName">Name</label>
                 <input type="text" id="facultyName" value="${f.name || ''}" required>
               </div>
               <div class="form-group">
-                <label>Department</label>
+                <label for="facultyDept">Department</label>
                 <input type="text" id="facultyDept" value="${f.department || ''}" required>
               </div>
               <div class="form-group">
-                <label>Email</label>
+                <label for="facultyEmail">Email</label>
                 <input type="email" id="facultyEmail" value="${f.email || ''}" required>
               </div>
               <button type="submit" class="btn btn-primary">Update</button>
@@ -1402,7 +1398,6 @@
         
         const columns = ['Student ID', 'Name', 'Program', 'Actions'];
         
-        const headerRow = document.createElement('tr');
         columns.forEach(col => {
           const th = document.createElement('th');
           th.textContent = col;
@@ -1442,7 +1437,7 @@
         table.appendChild(tbody);
         section.appendChild(table);
         
-      } catch (error) {
+      } catch {
         setSectionMessage(content, 'Error loading reports');
       }
     }
@@ -1501,7 +1496,6 @@
         
         const columns = ['ID', 'Cover', 'Name', 'Branch', 'Drive Link', 'Status', 'Actions'];
         
-        const headerRow = document.createElement('tr');
         columns.forEach(col => {
           const th = document.createElement('th');
           th.textContent = col;
@@ -1591,7 +1585,7 @@
         table.appendChild(tbody);
         section.appendChild(table);
         
-      } catch (error) {
+      } catch {
         setSectionMessage(content, 'Error loading library');
       }
     }
@@ -1642,7 +1636,6 @@
         
         const columns = ['ID', 'Roll no', 'Name', 'Semester', 'Department', 'Email', 'Sign-in', 'Actions'];
         
-        const headerRow = document.createElement('tr');
         columns.forEach(col => {
           const th = document.createElement('th');
           th.textContent = col;
@@ -1708,7 +1701,7 @@
         table.appendChild(tbody);
         holder.appendChild(table);
         
-      } catch (error) {
+      } catch {
         const failed = document.createElement('p');
         failed.className = 'empty-state';
         failed.textContent = 'Error loading students';
@@ -1728,27 +1721,27 @@
         <h3>Add Student</h3>
         <form id="studentCreateForm">
           <div class="form-group">
-            <label>Roll number</label>
+            <label for="newStudentRoll">Roll number</label>
             <input type="text" id="newStudentRoll" required>
           </div>
           <div class="form-group">
-            <label>Full name</label>
+            <label for="newStudentName">Full name</label>
             <input type="text" id="newStudentName" required>
           </div>
           <div class="form-group">
-            <label>Email (their sign-in id)</label>
+            <label for="newStudentEmail">Email (their sign-in id)</label>
             <input type="email" id="newStudentEmail" placeholder="you@campus.edu" required>
           </div>
           <div class="form-group">
-            <label>Department</label>
+            <label for="newStudentDepartment">Department</label>
             <input type="text" id="newStudentDepartment">
           </div>
           <div class="form-group">
-            <label>Semester</label>
+            <label for="newStudentSemester">Semester</label>
             <input type="number" id="newStudentSemester" min="1" max="12" value="1">
           </div>
           <div class="form-group">
-            <label>Sign-in password</label>
+            <label for="newStudentPassword">Sign-in password</label>
             <input type="text" id="newStudentPassword" minlength="6" placeholder="at least 6 characters" required>
           </div>
           <p style="font-size: 0.75rem; color: #666; margin-bottom: 12px;">
@@ -1804,23 +1797,23 @@
             <h3>Edit Student</h3>
             <form id="studentForm">
               <div class="form-group">
-                <label>Roll number</label>
+                <label for="studentRoll">Roll number</label>
                 <input type="text" id="studentRoll" value="${student.rollNo || ''}" required>
               </div>
               <div class="form-group">
-                <label>Full name</label>
+                <label for="studentName">Full name</label>
                 <input type="text" id="studentName" value="${student.fullName || ''}" required>
               </div>
               <div class="form-group">
-                <label>Email (their sign-in id)</label>
+                <label for="studentEmail">Email (their sign-in id)</label>
                 <input type="email" id="studentEmail" value="${student.email || ''}" required>
               </div>
               <div class="form-group">
-                <label>Department</label>
+                <label for="studentDepartment">Department</label>
                 <input type="text" id="studentDepartment" value="${student.department || ''}">
               </div>
               <div class="form-group">
-                <label>Semester</label>
+                <label for="studentSemester">Semester</label>
                 <input type="number" id="studentSemester" min="1" max="12" value="${student.semester == null ? 1 : student.semester}">
               </div>
               <button type="submit" class="btn btn-primary">Update</button>
@@ -1905,7 +1898,6 @@
         
         const columns = ['ID', 'Name', 'Company', 'Position', 'PlacementStatus', 'Actions'];
         
-        const headerRow = document.createElement('tr');
         columns.forEach(col => {
           const th = document.createElement('th');
           th.textContent = col;
@@ -1957,7 +1949,7 @@
         table.appendChild(tbody);
         section.appendChild(table);
         
-      } catch (error) {
+      } catch {
         setSectionMessage(content, 'Error loading TPO');
       }
     }
@@ -2004,7 +1996,6 @@
         
         const columns = ['ID', 'Name', 'Department', 'Email', 'Actions'];
         
-        const headerRow = document.createElement('tr');
         columns.forEach(col => {
           const th = document.createElement('th');
           th.textContent = col;
@@ -2048,7 +2039,7 @@
         table.appendChild(tbody);
         section.appendChild(table);
         
-      } catch (error) {
+      } catch {
         setSectionMessage(content, 'Error loading librarians');
       }
     }
@@ -2060,27 +2051,27 @@
         <h3>Add New Book</h3>
         <form id="addBookForm">
           <div class="form-group">
-            <label>Branch</label>
+            <label for="addBranch">Branch</label>
             <input type="text" id="addBranch" placeholder="e.g. CSE" required>
           </div>
           <div class="form-group">
-            <label>Name</label>
+            <label for="addTitle">Name</label>
             <input type="text" id="addTitle" required>
           </div>
           <div class="form-group">
-            <label>Year</label>
+            <label for="addYear">Year</label>
             <input type="text" id="addYear" placeholder="e.g. 2nd Year">
           </div>
           <div class="form-group">
-            <label>Semester</label>
+            <label for="addSemester">Semester</label>
             <input type="text" id="addSemester" placeholder="e.g. Semester 3">
           </div>
           <div class="form-group">
-            <label>Front Page Link</label>
+            <label for="addCoverImageUrl">Front Page Link</label>
             <input type="url" id="addCoverImageUrl" placeholder="https://example.com/cover.jpg" required>
           </div>
           <div class="form-group">
-            <label>Drive Link</label>
+            <label for="addDriveLink">Drive Link</label>
             <input type="url" id="addDriveLink" placeholder="https://drive.google.com/file/d/..." required>
           </div>
           <button type="submit" class="btn btn-primary">Add Book</button>
@@ -2134,31 +2125,31 @@
             <h3>Update Book</h3>
             <form id="updateBookForm">
               <div class="form-group">
-                <label>Branch</label>
+                <label for="upBranch">Branch</label>
                 <input type="text" id="upBranch" value="${book.branch || ''}" required>
               </div>
               <div class="form-group">
-                <label>Name</label>
+                <label for="upTitle">Name</label>
                 <input type="text" id="upTitle" value="${book.title || ''}" required>
               </div>
               <div class="form-group">
-                <label>Year</label>
+                <label for="upYear">Year</label>
                 <input type="text" id="upYear" value="${book.year || ''}" placeholder="e.g. 2nd Year">
               </div>
               <div class="form-group">
-                <label>Semester</label>
+                <label for="upSemester">Semester</label>
                 <input type="text" id="upSemester" value="${book.semester || ''}" placeholder="e.g. Semester 3">
               </div>
               <div class="form-group">
-                <label>Total Copies</label>
+                <label for="upTotalCopies">Total Copies</label>
                 <input type="number" id="upTotalCopies" min="1" value="${book.totalCopies || 1}" required>
               </div>
               <div class="form-group">
-                <label>Front Page Link</label>
+                <label for="upCoverImageUrl">Front Page Link</label>
                 <input type="url" id="upCoverImageUrl" value="${book.coverImageUrl || ''}" placeholder="https://example.com/cover.jpg">
               </div>
               <div class="form-group">
-                <label>Drive Link</label>
+                <label for="upDriveLink">Drive Link</label>
                 <input type="url" id="upDriveLink" value="${book.driveLink || ''}" placeholder="https://drive.google.com/file/d/...">
               </div>
               <button type="submit" class="btn btn-primary">Update Book</button>
@@ -2289,7 +2280,6 @@
         
         const columns = ['ID', 'Title', 'Date', 'Type', 'Actions'];
         
-        const headerRow = document.createElement('tr');
         columns.forEach(col => {
           const th = document.createElement('th');
           th.textContent = col;
@@ -2337,7 +2327,7 @@
         table.appendChild(tbody);
         section.appendChild(table);
         
-      } catch (error) {
+      } catch {
         setSectionMessage(content, 'Error loading events');
       }
     }
@@ -2352,19 +2342,19 @@
             <h3>Edit Event</h3>
             <form id="eventForm">
               <div class="form-group">
-                <label>Title</label>
+                <label for="eventTitle">Title</label>
                 <input type="text" id="eventTitle" value="${event.title || ''}" required>
               </div>
               <div class="form-group">
-                <label>Description</label>
+                <label for="eventDesc">Description</label>
                 <textarea id="eventDesc">${event.description || ''}</textarea>
               </div>
               <div class="form-group">
-                <label>Start Date</label>
+                <label for="eventStart">Start Date</label>
                 <input type="datetime-local" id="eventStart" value="${event.startDateTime ? new Date(event.startDateTime).toISOString().slice(0, 16) : ''}" required>
               </div>
               <div class="form-group">
-                <label>End Date</label>
+                <label for="eventEnd">End Date</label>
                 <input type="datetime-local" id="eventEnd" value="${event.endDateTime ? new Date(event.endDateTime).toISOString().slice(0, 16) : ''}" required>
               </div>
               <button type="submit" class="btn btn-primary">Update</button>
@@ -2424,7 +2414,6 @@
         
         const columns = ['ID', 'Student', 'Course', 'Mark', 'Actions'];
         
-        const headerRow = document.createElement('tr');
         columns.forEach(col => {
           const th = document.createElement('th');
           th.textContent = col;
@@ -2460,7 +2449,7 @@
         table.appendChild(tbody);
         section.appendChild(table);
         
-      } catch (error) {
+      } catch {
         setSectionMessage(content, 'Error loading marks');
       }
     }
@@ -2524,7 +2513,7 @@
                 <span style="color: #666;">${user.email || 'N/A'}</span>
               </p>
               <div class="form-group">
-                <label>Role</label>
+                <label for="userRole">Role</label>
                 <select id="userRole" required>
                   ${['STUDENT', 'FACULTY', 'ADMIN', 'SECURITY', 'LIBRARIAN'].map(role =>
                     `<option value="${role}" ${user.role === role ? 'selected' : ''}>${role.charAt(0) + role.slice(1).toLowerCase()}</option>`
@@ -2532,7 +2521,7 @@
                 </select>
               </div>
               <div class="form-group">
-                <label>Active</label>
+                <label for="userActive">Active</label>
                 <select id="userActive" required>
                   <option value="true" ${user.active ? 'selected' : ''}>Yes</option>
                   <option value="false" ${!user.active ? 'selected' : ''}>No</option>
