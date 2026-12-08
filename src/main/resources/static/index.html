@@ -460,19 +460,19 @@
   <div class="container">
     <!-- Navigation Tabs -->
     <div class="nav-tabs" id="navTabs">
-      <button class="nav-tab active" data-tab="users">Users</button>
-      <button class="nav-tab" data-tab="security">Security</button>
-      <button class="nav-tab" data-tab="notices">Notices</button>
-      <button class="nav-tab" data-tab="courses">Courses</button>
-      <button class="nav-tab" data-tab="attendance">Attendance</button>
-      <button class="nav-tab" data-tab="faculty">Faculty</button>
-      <button class="nav-tab" data-tab="reports">Reports</button>
-      <button class="nav-tab" data-tab="library">Library</button>
-      <button class="nav-tab" data-tab="events">Events</button>
-      <button class="nav-tab" data-tab="marks">Marks</button>
-      <button class="nav-tab" data-tab="students">Students</button>
-      <button class="nav-tab" data-tab="librarian">Librarian</button>
-      <button class="nav-tab" data-tab="tpo">TPO</button>
+      <button type="button" class="nav-tab active" data-tab="users">Users</button>
+      <button type="button" class="nav-tab" data-tab="security">Security</button>
+      <button type="button" class="nav-tab" data-tab="notices">Notices</button>
+      <button type="button" class="nav-tab" data-tab="courses">Courses</button>
+      <button type="button" class="nav-tab" data-tab="attendance">Attendance</button>
+      <button type="button" class="nav-tab" data-tab="faculty">Faculty</button>
+      <button type="button" class="nav-tab" data-tab="reports">Reports</button>
+      <button type="button" class="nav-tab" data-tab="library">Library</button>
+      <button type="button" class="nav-tab" data-tab="events">Events</button>
+      <button type="button" class="nav-tab" data-tab="marks">Marks</button>
+      <button type="button" class="nav-tab" data-tab="students">Students</button>
+      <button type="button" class="nav-tab" data-tab="librarian">Librarian</button>
+      <button type="button" class="nav-tab" data-tab="tpo">TPO</button>
     </div>
 
     <!-- Main Content -->
@@ -482,7 +482,7 @@
   <!-- Login screen -->
   <div class="modal-overlay" id="loginOverlay" style="display: none;">
     <div class="modal" style="max-width: 380px;">
-      <h3>Sign in</h3>
+      <h2>Sign in</h2>
       <form id="loginForm">
         <div class="form-group">
           <label for="loginEmail">Email</label>
@@ -2028,7 +2028,7 @@
             const editBtn = document.createElement('button');
             editBtn.className = 'btn btn-secondary btn-small';
             editBtn.textContent = 'Edit';
-            editBtn.onclick = () => showLibrarianEditModal(lib.id);
+            editBtn.onclick = () => openUserModal(lib.id, loadLibrarianSection);
             actionsCell.appendChild(editBtn);
           }
           
@@ -2497,7 +2497,7 @@
     }
 
     // Open user modal
-    function openUserModal(userId) {
+    function openUserModal(userId, reload = loadUsersSection) {
       fetch(`${API_BASE}/api/users/${userId}`)
         .then(res => {
           if (!res.ok) throw new Error('Failed to load user');
@@ -2535,14 +2535,14 @@
           
           document.getElementById('userForm').addEventListener('submit', (e) => {
             e.preventDefault();
-            updateUser(user.id);
+            updateUser(user.id, reload);
           });
         })
         .catch(() => showAlert('Error loading user data', 'error'));
     }
 
     // Update user role and status (the API has no endpoint for name or email)
-    function updateUser(userId) {
+    function updateUser(userId, reload = loadUsersSection) {
       const role = document.getElementById('userRole').value;
       const active = document.getElementById('userActive').value === 'true';
 
@@ -2553,7 +2553,7 @@
         .then(responses => {
           if (responses.some(res => !res.ok)) throw new Error('Update failed');
           closeModal();
-          loadUsersSection();
+          reload();
           showAlert('User updated successfully', 'success');
         })
         .catch(() => showAlert('Error updating user', 'error'));
