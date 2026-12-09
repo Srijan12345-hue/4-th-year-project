@@ -167,7 +167,7 @@
       font-weight: 600;
       color: var(--primary);
       text-transform: uppercase;
-      letter-spacing: 0.5px;
+      letter-spacing: 0.03em;
     }
 
     /* Tables */
@@ -188,7 +188,7 @@
       text-align: left;
       font-size: 0.75rem;
       text-transform: uppercase;
-      letter-spacing: 0.5px;
+      letter-spacing: 0.03em;
       color: #666;
       position: sticky;
       top: 0;
@@ -818,13 +818,20 @@
       setTimeout(() => alertDiv.remove(), 5000);
     }
 
+    // Throw a readable error when the API returns an error status.
+    // It lives in its own function so the throw is not caught in the caller's scope.
+    function ensureOk(res, message) {
+      if (!res.ok) throw new Error(`${message} (HTTP ${res.status})`);
+      return res;
+    }
+
     // ===== Users Section =====
     async function loadUsersSection() {
       const content = createSection('Users');
       
       try {
         const res = await fetch(`${API_BASE}/api/users`);
-        if (!res.ok) throw new Error('Failed to fetch users');
+        ensureOk(res, 'Failed to fetch users');
         
         const users = await res.json();
         
@@ -930,7 +937,7 @@
       try {
         // Fetch recent entries
         const res = await fetch(`${API_BASE}/api/security/recent/10`);
-        if (!res.ok) throw new Error('Failed to fetch security logs');
+        ensureOk(res, 'Failed to fetch security logs');
         
         const entries = await res.json();
         
@@ -1008,7 +1015,7 @@
 
     // Load by-gate data
     async function loadByGateData() {
-      await await fetch(`${API_BASE}/api/security/by-gate?gate=Main Gate&from=2024-01-01T00:00:00&to=2024-12-31T23:59:59`);
+      await fetch(`${API_BASE}/api/security/by-gate?gate=Main Gate&from=2024-01-01T00:00:00&to=2024-12-31T23:59:59`);
       // Ignore errors for this optional data
     }
 
@@ -1034,7 +1041,7 @@
       
       try {
         const res = await fetch(`${API_BASE}/api/notices`);
-        if (!res.ok) throw new Error('Failed to fetch notices');
+        ensureOk(res, 'Failed to fetch notices');
         
         const notices = await res.json();
         
@@ -1087,7 +1094,7 @@
       
       try {
         const res = await fetch(`${API_BASE}/api/courses`);
-        if (!res.ok) throw new Error('Failed to fetch courses');
+        ensureOk(res, 'Failed to fetch courses');
         
         const courses = await res.json();
         
@@ -1180,7 +1187,7 @@
       
       try {
         const res = await fetch(`${API_BASE}/api/attendance?studentId=&courseId=&from=&to=`);
-        if (!res.ok) throw new Error('Failed to fetch attendance');
+        ensureOk(res, 'Failed to fetch attendance');
         
         const attendance = await res.json();
         
@@ -1251,7 +1258,7 @@
       
       try {
         const res = await fetch(`${API_BASE}/api/faculty`);
-        if (!res.ok) throw new Error('Failed to fetch faculty');
+        ensureOk(res, 'Failed to fetch faculty');
         
         const faculty = await res.json();
         
@@ -1377,7 +1384,7 @@
       try {
         // For demo, fetch reports for a sample student or all students
         const res = await fetch(`${API_BASE}/api/students`);
-        if (!res.ok) throw new Error('Failed to fetch students');
+        ensureOk(res, 'Failed to fetch students');
         
         const students = await res.json();
         
@@ -1476,7 +1483,7 @@
 
       try {
         const res = await fetch(`${API_BASE}/api/library?query=`);
-        if (!res.ok) throw new Error('Failed to fetch books');
+        ensureOk(res, 'Failed to fetch books');
         
         const books = await res.json();
         
@@ -1615,7 +1622,7 @@
 
       try {
         const res = await fetch(`${API_BASE}/api/students`);
-        if (!res.ok) throw new Error('Failed to fetch students');
+        ensureOk(res, 'Failed to fetch students');
         
         const students = await res.json();
         
@@ -1878,7 +1885,7 @@
       
       try {
         const res = await fetch(`${API_BASE}/api/tpo`);
-        if (!res.ok) throw new Error('Failed to fetch TPO data');
+        ensureOk(res, 'Failed to fetch TPO data');
         
         const tpoData = await res.json();
         
@@ -1976,7 +1983,7 @@
       
       try {
         const res = await fetch(`${API_BASE}/api/librarians`);
-        if (!res.ok) throw new Error('Failed to fetch librarians');
+        ensureOk(res, 'Failed to fetch librarians');
         
         const librarians = await res.json();
         
@@ -2106,7 +2113,7 @@
       
       showAlert('Book added successfully', 'success');
       closeModal();
-      loadLibrarySection();
+      await loadLibrarySection();
     }
 
     // Open modal to update a book (admin only)
@@ -2188,7 +2195,7 @@
       
       showAlert('Book updated successfully', 'success');
       closeModal();
-      loadLibrarySection();
+      await loadLibrarySection();
     }
 
     // Delete a book (admin only)
@@ -2206,7 +2213,7 @@
       }
 
       showAlert('Book deleted successfully', 'success');
-      loadLibrarySection();
+      await loadLibrarySection();
     }
 
     // Toggle book issue/return
@@ -2248,7 +2255,7 @@
         }
 
         showAlert(activeIssue ? 'Book returned successfully' : 'Book issued successfully', 'success');
-        loadLibrarySection();
+        await loadLibrarySection();
       } catch (e) {
         showAlert('Error updating book issue: ' + (e.message || 'network error'), 'error');
       }
@@ -2260,7 +2267,7 @@
       
       try {
         const res = await fetch(`${API_BASE}/api/events`);
-        if (!res.ok) throw new Error('Failed to fetch events');
+        ensureOk(res, 'Failed to fetch events');
         
         const events = await res.json();
         
@@ -2394,7 +2401,7 @@
       
       try {
         const res = await fetch(`${API_BASE}/api/marks?studentId=&courseId=`);
-        if (!res.ok) throw new Error('Failed to fetch marks');
+        ensureOk(res, 'Failed to fetch marks');
         
         const marks = await res.json();
         
