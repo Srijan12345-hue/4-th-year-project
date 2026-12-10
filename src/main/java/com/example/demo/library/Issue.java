@@ -19,6 +19,13 @@ import java.time.LocalDate;
 @NoArgsConstructor
 public class Issue {
 
+    /** The student asked for the book and waits for the librarian. */
+    public static final String PENDING = "PENDING";
+    /** The librarian accepted the loan. */
+    public static final String APPROVED = "APPROVED";
+    /** The librarian declined the request, so the book cannot be read. */
+    public static final String REJECTED = "REJECTED";
+
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
@@ -46,4 +53,21 @@ public class Issue {
 
     @Column(nullable = false)
     private boolean returned = false;
+
+    /** PENDING, APPROVED or REJECTED. Old rows without a value count as approved. */
+    @Column(length = 20)
+    private String status = APPROVED;
+
+    public boolean isPending() {
+        return PENDING.equals(status);
+    }
+
+    public boolean isRejected() {
+        return REJECTED.equals(status);
+    }
+
+    /** An approved loan that is still running. */
+    public boolean isOnLoan() {
+        return !isPending() && !isRejected() && !returned;
+    }
 }

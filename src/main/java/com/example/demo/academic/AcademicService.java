@@ -262,7 +262,13 @@ public class AcademicService {
 
     @Transactional(readOnly = true)
     public List<Faculty> listFaculty() {
-        return faculty.findAll();
+        List<Faculty> found = faculty.findAll();
+        found.forEach(member -> member.setEmail(memberEmail(member.getUserId())));
+        return found;
+    }
+
+    private String memberEmail(Long userId) {
+        return userId == null ? null : users.findById(userId).map(User::getEmail).orElse(null);
     }
 
     @Transactional
@@ -279,7 +285,29 @@ public class AcademicService {
         member.setUserId(request.userId());
         member.setDepartment(request.department());
         member.setDesignation(request.designation());
+        // A new faculty record normally gets its own FACULTY login.
+        if (!isBlank(request.email())) {
+            member.setUserId(createFacultyAccount(request));
+            member.setEmail(AuthService.normalize(request.email()));
+        }
         return faculty.save(member);
+    }
+
+    /** Every faculty record can get its own FACULTY login, so the teacher can sign in. */
+    private Long createFacultyAccount(FacultyRequest request) {
+        String email = AuthService.normalize(request.email());
+        if (request.password() == null || request.password().length() < 6) {
+            throw new BadRequestException("A password of at least 6 characters is required so the faculty member can sign in");
+        }
+        if (users.existsByEmail(email)) {
+            throw new ConflictException("A user account with email " + email + " already exists");
+        }
+        User user = new User();
+        user.setEmail(email);
+        user.setFullName(request.fullName().trim());
+        user.setPasswordHash(passwordEncoder.encode(request.password()));
+        user.setRole(Role.FACULTY);
+        return users.save(user).getId();
     }
 
     // --------------------------------------------------------------- attendance
@@ -478,7 +506,8 @@ public class AcademicService {
                                  Long courseId, Integer semester, String department) {
     }
 
-    public record FacultyRequest(String empId, String fullName, Long userId, String department, String designation) {
+    public record FacultyRequest(String empId, String fullName, Long userId, String department, String designation,
+                                 String email, String password) {
     }
 
     public record AttendanceEntry(Long studentId, Long courseId, LocalDate date, AttendanceStatus status,

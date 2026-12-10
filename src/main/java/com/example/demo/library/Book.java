@@ -6,6 +6,7 @@ import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
+import jakarta.persistence.Transient;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
@@ -58,6 +59,10 @@ public class Book {
 
     @Column(length = 80)
     private String department;
+
+    /** Copies on loan right now. Filled by the service; it is not a column in the table. */
+    @Transient
+    private Integer issuedCopies = 0;
 
     @Column(name = "issued_to_id")
     private Long issuedToId;

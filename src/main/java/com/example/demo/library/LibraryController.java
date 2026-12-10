@@ -46,12 +46,40 @@ public class LibraryController {
         return libraryService.getByIsbn(isbn);
     }
 
+    /**
+     * A student or a faculty member asks for a book, and the loan waits for the librarian.
+     * The librarian and the admin hand the book out at once.
+     */
     @PostMapping(value = "/issue", produces = MediaType.APPLICATION_JSON_VALUE)
     @ResponseStatus(HttpStatus.CREATED)
-    @PreAuthorize("hasAnyRole('STUDENT','FACULTY','ADMIN')")
+    @PreAuthorize("hasAnyRole('STUDENT','FACULTY','LIBRARIAN','ADMIN')")
     public Issue issue(@RequestBody LibraryIssueRequest request) {
-        return libraryService.issueBook(request.bookId(), request.userId(), request.userType(),
+        String role = currentUser.require().getRole().name();
+        if ("LIBRARIAN".equals(role) || "ADMIN".equals(role)) {
+            return libraryService.issueBook(request.bookId(), request.userId(), request.userType(),
+                    request.dueDate());
+        }
+        return libraryService.requestBook(request.bookId(), request.userId(), request.userType(),
                 request.dueDate());
+    }
+
+    /** Loan requests that wait for the librarian. */
+    @GetMapping("/requests")
+    @PreAuthorize("hasAnyRole('LIBRARIAN','ADMIN')")
+    public List<LibraryService.LoanRequest> requests() {
+        return libraryService.pendingRequests();
+    }
+
+    @PostMapping("/requests/{issueId}/approve")
+    @PreAuthorize("hasAnyRole('LIBRARIAN','ADMIN')")
+    public ResponseEntity<Issue> approveRequest(@PathVariable Long issueId) {
+        return ResponseEntity.ok(libraryService.approveRequest(issueId));
+    }
+
+    @PostMapping("/requests/{issueId}/reject")
+    @PreAuthorize("hasAnyRole('LIBRARIAN','ADMIN')")
+    public ResponseEntity<Issue> rejectRequest(@PathVariable Long issueId) {
+        return ResponseEntity.ok(libraryService.rejectRequest(issueId));
     }
 
     @PostMapping("/return/{issueId}")
@@ -67,10 +95,10 @@ public class LibraryController {
     }
 
     @GetMapping("/mine")
-    @PreAuthorize("hasAnyRole('STUDENT','FACULTY','ADMIN')")
+    @PreAuthorize("hasAnyRole('STUDENT','FACULTY')")
     public List<Issue> mine() {
-        return libraryService.userIssues(currentUser.require().getId(),
-                currentUser.require().getRole().name());
+        var user = currentUser.require();
+        return libraryService.userIssues(user.getId(), user.getRole().name());
     }
 
     public record LibraryIssueRequest(Long bookId, Long userId, String userType, LocalDate dueDate) {
