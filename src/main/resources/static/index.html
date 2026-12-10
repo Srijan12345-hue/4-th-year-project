@@ -136,8 +136,9 @@
       white-space: nowrap;
     }
 
-    /* Count of book loan requests that wait for the librarian */
-    .nav-tab .request-badge {
+    /* Count of book loan requests that wait for the librarian.
+       The script adds this badge at run time, so the hook is a data attribute. */
+    .nav-tab [data-request-badge] {
       display: inline-block;
       margin-left: 6px;
       min-width: 18px;
@@ -150,7 +151,7 @@
       text-align: center;
     }
 
-    .request-panel {
+    [data-request-panel] {
       background: #fff8e1;
       border: 1px solid #f0d58c;
       border-radius: 8px;
@@ -381,8 +382,9 @@
     /*}*/
 
     /*.badge-active { background: #d5f5e3; color: var(--success); }*/
-    /* Book front page in the library table: small, so the row stays neat */
-    .book-cover {
+    /* Book front page in the library table: small, so the row stays neat.
+       The script adds this image at run time, so the hook is a data attribute. */
+    [data-book-cover] {
       width: 48px;
       height: 64px;
       object-fit: cover;
@@ -1610,14 +1612,14 @@
     function paintRequestBadge(count) {
       const tab = document.querySelector('.nav-tab[data-tab="library"]');
       if (!tab) return;
-      let badge = tab.querySelector('.request-badge');
+      let badge = tab.querySelector('[data-request-badge]');
       if (count <= 0) {
         if (badge) badge.remove();
         return;
       }
       if (!badge) {
         badge = document.createElement('span');
-        badge.className = 'request-badge';
+        badge.setAttribute('data-request-badge', '');
         tab.appendChild(badge);
       }
       badge.textContent = String(count);
@@ -1633,7 +1635,7 @@
     // The loan requests that wait for the librarian, with Accept and Decline.
     async function renderLoanRequests() {
       const panel = document.createElement('div');
-      panel.className = 'request-panel';
+      panel.setAttribute('data-request-panel', '');
       const heading = document.createElement('p');
       heading.className = 'section-note';
       heading.style.margin = '0 0 8px';
@@ -1784,7 +1786,7 @@
             const coverImg = document.createElement('img');
             coverImg.src = book.coverImageUrl;
             coverImg.alt = book.title || 'Book cover';
-            coverImg.className = 'book-cover';
+            coverImg.setAttribute('data-book-cover', '');
             coverCell.appendChild(coverImg);
           } else {
             coverCell.textContent = 'N/A';
