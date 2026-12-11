@@ -14,6 +14,4 @@ public interface MarkRepository extends JpaRepository<Mark, Long> {
     List<Mark> findByCourseId(Long courseId);
 
     Optional<Mark> findByStudentIdAndCourseIdAndAssessmentType(Long studentId, Long courseId, String assessmentType);
-
-    long countByCourseId(Long courseId);
 }
