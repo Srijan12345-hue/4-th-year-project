@@ -2,6 +2,7 @@ package com.example.demo.academic;
 
 import com.example.demo.common.BadRequestException;
 import com.example.demo.common.ConflictException;
+import com.example.demo.common.ForbiddenException;
 import com.example.demo.common.NotFoundException;
 import com.example.demo.user.AuthService;
 import com.example.demo.user.Role;
@@ -12,9 +13,11 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
@@ -23,6 +26,12 @@ import java.util.stream.Collectors;
 /** Academic hub: courses, students, enrollments, attendance, marks and reports (report section 5.2). */
 @Service
 public class AcademicService {
+
+    /** Marks are split into these fixed parts: four for a theory course, two for a lab course. */
+    public static final List<String> THEORY_COMPONENTS = List.of("CA1", "CA2", "CA3", "WCA");
+    public static final List<String> LAB_COMPONENTS = List.of("PCA1", "PCA2");
+    private static final double THEORY_COMPONENT_MAX = 25.0;
+    private static final double LAB_COMPONENT_MAX = 50.0;
 
     private final CourseRepository courses;
     private final StudentRepository students;
@@ -112,6 +121,45 @@ public class AcademicService {
                 .toList();
     }
 
+    /** One row per enrollment, with the student and the course names filled in. */
+    @Transactional(readOnly = true)
+    public List<EnrollmentView> listEnrollments() {
+        return toViews(enrollments.findAll());
+    }
+
+    /** The subjects one student is enrolled in, for the student portal. */
+    @Transactional(readOnly = true)
+    public List<EnrollmentView> listEnrollmentsForStudent(Long studentId) {
+        return toViews(enrollments.findByStudentId(studentId));
+    }
+
+    private List<EnrollmentView> toViews(List<Enrollment> all) {
+        Map<Long, Student> studentById = students.findAllById(all.stream()
+                        .map(Enrollment::getStudentId).collect(Collectors.toSet()))
+                .stream().collect(Collectors.toMap(Student::getId, student -> student));
+        Map<Long, Course> courseById = courses.findAllById(all.stream()
+                        .map(Enrollment::getCourseId).collect(Collectors.toSet()))
+                .stream().collect(Collectors.toMap(Course::getId, course -> course));
+
+        return all.stream().map(enrollment -> {
+            Student student = studentById.get(enrollment.getStudentId());
+            Course course = courseById.get(enrollment.getCourseId());
+            return new EnrollmentView(
+                    enrollment.getId(),
+                    enrollment.getStudentId(),
+                    student == null ? "Unknown student" : student.getFullName(),
+                    student == null ? null : student.getRollNo(),
+                    student == null ? null : student.getSemester(),
+                    enrollment.getCourseId(),
+                    course == null ? null : course.getFacultyId(),
+                    course == null ? null : course.getCode(),
+                    course == null ? null : course.getName(),
+                    course != null && Boolean.TRUE.equals(course.getLab()),
+                    course == null ? null : course.getSemester(),
+                    enrollment.getEnrolledAt());
+        }).toList();
+    }
+
     private void validateCourse(CourseRequest request, Long existingId) {
         if (request == null) {
             throw new BadRequestException("A course payload is required");
@@ -139,6 +187,7 @@ public class AcademicService {
         course.setSemester(request.semester() == null ? 1 : request.semester());
         course.setCredits(request.credits() == null ? 3 : request.credits());
         course.setDepartment(request.department());
+        course.setLab(Boolean.TRUE.equals(request.lab()));
     }
 
     // ----------------------------------------------------------------- students
@@ -387,22 +436,62 @@ public class AcademicService {
             throw new BadRequestException("assessmentType is required");
         }
         getStudent(request.studentId());
-        getCourse(request.courseId());
-        double maxScore = request.maxScore() == null ? 100 : request.maxScore();
+        Course course = getCourse(request.courseId());
+        requireCourseTeacher(course, recorder);
+        if (!enrollments.existsByStudentIdAndCourseId(request.studentId(), request.courseId())) {
+            throw new BadRequestException("This student is not enrolled in " + course.getCode());
+        }
+        String component = normalizeComponent(request.assessmentType());
+        double componentMax = componentMax(course, component);
+        double maxScore = request.maxScore() == null ? componentMax : request.maxScore();
         if (maxScore <= 0) {
             throw new BadRequestException("maxScore must be greater than zero");
         }
         if (request.score() == null || request.score() < 0 || request.score() > maxScore) {
             throw new BadRequestException("score must be between 0 and maxScore (" + maxScore + ")");
         }
-        Mark mark = new Mark();
+        // One mark per part: saving the same part again corrects the earlier entry.
+        Mark mark = marks.findByStudentIdAndCourseIdAndAssessmentType(request.studentId(), request.courseId(), component)
+                .orElseGet(Mark::new);
         mark.setStudentId(request.studentId());
         mark.setCourseId(request.courseId());
-        mark.setAssessmentType(request.assessmentType().trim());
+        mark.setAssessmentType(component);
         mark.setScore(request.score());
         mark.setMaxScore(maxScore);
         mark.setRecordedById(recorder == null ? null : recorder.getId());
+        mark.setRecordedAt(LocalDateTime.now());
         return marks.save(mark);
+    }
+
+    private static String normalizeComponent(String raw) {
+        return raw.trim().toUpperCase(Locale.ROOT).replace(" ", "").replace("-", "");
+    }
+
+    /** Checks the part against the course type and returns its maximum score. */
+    private static double componentMax(Course course, String component) {
+        boolean lab = Boolean.TRUE.equals(course.getLab());
+        List<String> allowed = lab ? LAB_COMPONENTS : THEORY_COMPONENTS;
+        if (!allowed.contains(component)) {
+            throw new BadRequestException("Use " + String.join(", ", allowed) + " as the assessment for "
+                    + (lab ? "a lab" : "a theory") + " course " + course.getCode());
+        }
+        return lab ? LAB_COMPONENT_MAX : THEORY_COMPONENT_MAX;
+    }
+
+    /**
+     * An ADMIN may record marks for any course. A FACULTY user may record marks only
+     * for the course allotted to them in courses.faculty_id.
+     */
+    private void requireCourseTeacher(Course course, User recorder) {
+        if (recorder == null || recorder.getRole() == Role.ADMIN) {
+            return;
+        }
+        Faculty member = faculty.findByUserId(recorder.getId())
+                .orElseThrow(() -> new ForbiddenException("No faculty record is linked to this account"));
+        if (course.getFacultyId() == null || !course.getFacultyId().equals(member.getId())) {
+            throw new ForbiddenException("Only the faculty allotted to " + course.getCode()
+                    + " can add marks for this course");
+        }
     }
 
     @Transactional(readOnly = true)
@@ -499,7 +588,7 @@ public class AcademicService {
     // -------------------------------------------------------------- payloads
 
     public record CourseRequest(String name, String code, Long facultyId, Integer semester, Integer credits,
-                                String department) {
+                                String department, Boolean lab) {
     }
 
     public record StudentRequest(String rollNo, String fullName, String email, String password, Long userId,
@@ -518,5 +607,10 @@ public class AcademicService {
     }
 
     public record EnrollmentRequest(Long studentId) {
+    }
+
+    public record EnrollmentView(Long id, Long studentId, String studentName, String rollNo, Integer studentSemester,
+                                 Long courseId, Long facultyId, String courseCode, String courseName, boolean lab,
+                                 Integer courseSemester, LocalDateTime enrolledAt) {
     }
 }

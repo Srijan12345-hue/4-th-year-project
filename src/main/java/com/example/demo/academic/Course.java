@@ -40,6 +40,10 @@ public class Course {
     @Column(length = 120)
     private String department;
 
+    /** True for a lab course (PCA1 + PCA2), false for a theory course (CA1 + CA2 + CA3 + WCA). */
+    @Column(name = "is_lab")
+    private Boolean lab = Boolean.FALSE;
+
     @Column(nullable = false)
     private LocalDateTime createdAt = LocalDateTime.now();
 }
