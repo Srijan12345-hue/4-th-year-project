@@ -1,9 +1,12 @@
 package com.example.demo.academic;
 
+import com.example.demo.canteen.CanteenOrderRepository;
 import com.example.demo.common.BadRequestException;
 import com.example.demo.common.ConflictException;
 import com.example.demo.common.ForbiddenException;
 import com.example.demo.common.NotFoundException;
+import com.example.demo.hostel.HostelAllocationRepository;
+import com.example.demo.transport.TransportAllocationRepository;
 import com.example.demo.user.AuthService;
 import com.example.demo.user.Role;
 import com.example.demo.user.User;
@@ -40,11 +43,16 @@ public class AcademicService {
     private final AttendanceRepository attendance;
     private final MarkRepository marks;
     private final UserRepository users;
+    private final HostelAllocationRepository hostelAllocations;
+    private final CanteenOrderRepository canteenOrders;
+    private final TransportAllocationRepository transportAllocations;
     private final PasswordEncoder passwordEncoder;
 
     public AcademicService(CourseRepository courses, StudentRepository students, FacultyRepository faculty,
                            EnrollmentRepository enrollments, AttendanceRepository attendance, MarkRepository marks,
-                           UserRepository users, PasswordEncoder passwordEncoder) {
+                           UserRepository users, HostelAllocationRepository hostelAllocations,
+                           CanteenOrderRepository canteenOrders,
+                           TransportAllocationRepository transportAllocations, PasswordEncoder passwordEncoder) {
         this.courses = courses;
         this.students = students;
         this.faculty = faculty;
@@ -52,6 +60,9 @@ public class AcademicService {
         this.attendance = attendance;
         this.marks = marks;
         this.users = users;
+        this.hostelAllocations = hostelAllocations;
+        this.canteenOrders = canteenOrders;
+        this.transportAllocations = transportAllocations;
         this.passwordEncoder = passwordEncoder;
     }
 
@@ -155,6 +166,7 @@ public class AcademicService {
                     course == null ? null : course.getCode(),
                     course == null ? null : course.getName(),
                     course != null && Boolean.TRUE.equals(course.getLab()),
+                    hasTheory(course),
                     course == null ? null : course.getSemester(),
                     enrollment.getEnrolledAt());
         }).toList();
@@ -178,6 +190,9 @@ public class AcademicService {
         if (request.credits() != null && (request.credits() < 1 || request.credits() > 10)) {
             throw new BadRequestException("Credits must be between 1 and 10");
         }
+        if (Boolean.FALSE.equals(request.theory()) && !Boolean.TRUE.equals(request.lab())) {
+            throw new BadRequestException("Choose theory, lab or both for the course type");
+        }
     }
 
     private void apply(Course course, CourseRequest request) {
@@ -187,7 +202,11 @@ public class AcademicService {
         course.setSemester(request.semester() == null ? 1 : request.semester());
         course.setCredits(request.credits() == null ? 3 : request.credits());
         course.setDepartment(request.department());
-        course.setLab(Boolean.TRUE.equals(request.lab()));
+        boolean lab = Boolean.TRUE.equals(request.lab());
+        // Older screens send only the lab flag: such a course is theory when it is not a lab.
+        Boolean theory = request.theory() == null ? !lab : request.theory();
+        course.setLab(lab);
+        course.setTheory(theory);
     }
 
     // ----------------------------------------------------------------- students
@@ -270,6 +289,10 @@ public class AcademicService {
         if (enrollments.countByStudentId(id) > 0) {
             throw new ConflictException("Remove the student's enrollments before deleting the record");
         }
+        // A deleted student keeps no hostel bed, no bus seat and no canteen order.
+        hostelAllocations.findByStudentId(id).ifPresent(hostelAllocations::delete);
+        transportAllocations.deleteByStudentId(id);
+        canteenOrders.deleteByStudentId(id);
         students.delete(student);
         if (student.getUserId() != null) {
             users.findById(student.getUserId())
@@ -469,13 +492,36 @@ public class AcademicService {
 
     /** Checks the part against the course type and returns its maximum score. */
     private static double componentMax(Course course, String component) {
-        boolean lab = Boolean.TRUE.equals(course.getLab());
-        List<String> allowed = lab ? LAB_COMPONENTS : THEORY_COMPONENTS;
+        List<String> allowed = componentsFor(course);
         if (!allowed.contains(component)) {
-            throw new BadRequestException("Use " + String.join(", ", allowed) + " as the assessment for "
-                    + (lab ? "a lab" : "a theory") + " course " + course.getCode());
+            throw new BadRequestException("Use " + String.join(", ", allowed) + " as the assessment for course "
+                    + course.getCode());
         }
-        return lab ? LAB_COMPONENT_MAX : THEORY_COMPONENT_MAX;
+        return THEORY_COMPONENTS.contains(component) ? THEORY_COMPONENT_MAX : LAB_COMPONENT_MAX;
+    }
+
+    /** A course can have theory parts, lab parts, or both. */
+    public static boolean hasTheory(Course course) {
+        if (course == null) {
+            return false;
+        }
+        return course.getTheory() == null ? !Boolean.TRUE.equals(course.getLab()) : course.getTheory();
+    }
+
+    public static boolean hasLab(Course course) {
+        return course != null && Boolean.TRUE.equals(course.getLab());
+    }
+
+    /** Every mark part this course allows, in the order the screens show them. */
+    public static List<String> componentsFor(Course course) {
+        List<String> parts = new ArrayList<>();
+        if (hasTheory(course)) {
+            parts.addAll(THEORY_COMPONENTS);
+        }
+        if (hasLab(course)) {
+            parts.addAll(LAB_COMPONENTS);
+        }
+        return parts;
     }
 
     /**
@@ -588,7 +634,7 @@ public class AcademicService {
     // -------------------------------------------------------------- payloads
 
     public record CourseRequest(String name, String code, Long facultyId, Integer semester, Integer credits,
-                                String department, Boolean lab) {
+                                String department, Boolean lab, Boolean theory) {
     }
 
     public record StudentRequest(String rollNo, String fullName, String email, String password, Long userId,
@@ -611,6 +657,6 @@ public class AcademicService {
 
     public record EnrollmentView(Long id, Long studentId, String studentName, String rollNo, Integer studentSemester,
                                  Long courseId, Long facultyId, String courseCode, String courseName, boolean lab,
-                                 Integer courseSemester, LocalDateTime enrolledAt) {
+                                 boolean theory, Integer courseSemester, LocalDateTime enrolledAt) {
     }
 }

@@ -40,9 +40,17 @@ public class Course {
     @Column(length = 120)
     private String department;
 
-    /** True for a lab course (PCA1 + PCA2), false for a theory course (CA1 + CA2 + CA3 + WCA). */
+    /** True when the course has lab parts (PCA1 + PCA2). A course can have theory parts, lab parts, or both. */
     @Column(name = "is_lab")
     private Boolean lab = Boolean.FALSE;
+
+    /**
+     * True when the course has theory parts (CA1 + CA2 + CA3 + WCA). A course can have theory parts,
+     * lab parts, or both. Null means the course was created before this column existed: such a
+     * course counts as theory when it is not a lab.
+     */
+    @Column(name = "has_theory")
+    private Boolean theory;
 
     @Column(nullable = false)
     private LocalDateTime createdAt = LocalDateTime.now();
