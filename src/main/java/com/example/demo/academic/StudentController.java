@@ -1,5 +1,6 @@
 package com.example.demo.academic;
 
+import com.example.demo.security.CurrentUser;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -20,15 +21,24 @@ import java.util.List;
 public class StudentController {
 
     private final AcademicService academicService;
+    private final CurrentUser currentUser;
 
-    public StudentController(AcademicService academicService) {
+    public StudentController(AcademicService academicService, CurrentUser currentUser) {
         this.academicService = academicService;
+        this.currentUser = currentUser;
     }
 
     @GetMapping
     @PreAuthorize("hasAnyRole('ADMIN','FACULTY')")
     public List<Student> list(@RequestParam(required = false) Integer semester) {
         return academicService.listStudents(semester);
+    }
+
+    /** The record of the signed-in student, for the profile page of the student portal. */
+    @GetMapping("/me")
+    @PreAuthorize("hasRole('STUDENT')")
+    public Student me() {
+        return academicService.studentForUser(currentUser.require());
     }
 
     @GetMapping("/{id}")

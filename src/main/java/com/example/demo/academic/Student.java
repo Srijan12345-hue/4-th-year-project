@@ -39,6 +39,13 @@ public class Student {
     @Column(nullable = false)
     private Integer semester = 1;
 
+    /** The section the admin writes, for example A. A section and a year make one class group. */
+    @Column(length = 20)
+    private String section;
+
+    /** The year of study, 1 to 6. */
+    private Integer year;
+
     @Column(length = 120)
     private String department;
 

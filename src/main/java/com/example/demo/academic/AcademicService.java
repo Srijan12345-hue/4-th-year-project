@@ -1,10 +1,15 @@
 package com.example.demo.academic;
 
+import com.example.demo.assignment.Assignment;
+import com.example.demo.assignment.AssignmentRepository;
+import com.example.demo.assignment.AssignmentSubmissionRepository;
 import com.example.demo.canteen.CanteenOrderRepository;
 import com.example.demo.common.BadRequestException;
 import com.example.demo.common.ConflictException;
 import com.example.demo.common.ForbiddenException;
 import com.example.demo.common.NotFoundException;
+import com.example.demo.exam.ExamRepository;
+import com.example.demo.feedback.FeedbackRepository;
 import com.example.demo.hostel.HostelAllocationRepository;
 import com.example.demo.transport.TransportAllocationRepository;
 import com.example.demo.user.AuthService;
@@ -46,13 +51,19 @@ public class AcademicService {
     private final HostelAllocationRepository hostelAllocations;
     private final CanteenOrderRepository canteenOrders;
     private final TransportAllocationRepository transportAllocations;
+    private final FeedbackRepository feedback;
+    private final AssignmentRepository assignments;
+    private final AssignmentSubmissionRepository assignmentSubmissions;
+    private final ExamRepository exams;
     private final PasswordEncoder passwordEncoder;
 
     public AcademicService(CourseRepository courses, StudentRepository students, FacultyRepository faculty,
                            EnrollmentRepository enrollments, AttendanceRepository attendance, MarkRepository marks,
                            UserRepository users, HostelAllocationRepository hostelAllocations,
                            CanteenOrderRepository canteenOrders,
-                           TransportAllocationRepository transportAllocations, PasswordEncoder passwordEncoder) {
+                           TransportAllocationRepository transportAllocations, FeedbackRepository feedback,
+                           AssignmentRepository assignments, AssignmentSubmissionRepository assignmentSubmissions,
+                           ExamRepository exams, PasswordEncoder passwordEncoder) {
         this.courses = courses;
         this.students = students;
         this.faculty = faculty;
@@ -63,6 +74,10 @@ public class AcademicService {
         this.hostelAllocations = hostelAllocations;
         this.canteenOrders = canteenOrders;
         this.transportAllocations = transportAllocations;
+        this.feedback = feedback;
+        this.assignments = assignments;
+        this.assignmentSubmissions = assignmentSubmissions;
+        this.exams = exams;
         this.passwordEncoder = passwordEncoder;
     }
 
@@ -100,6 +115,16 @@ public class AcademicService {
         if (enrollments.countByCourseId(id) > 0) {
             throw new ConflictException("Students are still enrolled in this course; unenroll them first");
         }
+        // The assignments of the subject go with it.
+        List<Long> assignmentIds = assignments.findByCourseId(id).stream()
+                .map(Assignment::getId)
+                .toList();
+        if (!assignmentIds.isEmpty()) {
+            assignmentSubmissions.deleteByAssignmentIdIn(assignmentIds);
+        }
+        assignments.deleteByCourseId(id);
+        // The examination timetable entries of the subject go with it.
+        exams.deleteByCourseId(id);
         courses.delete(course);
     }
 
@@ -289,10 +314,12 @@ public class AcademicService {
         if (enrollments.countByStudentId(id) > 0) {
             throw new ConflictException("Remove the student's enrollments before deleting the record");
         }
-        // A deleted student keeps no hostel bed, no bus seat and no canteen order.
+        // A deleted student keeps no hostel bed, no bus seat, no canteen order, no feedback and no assignment work.
         hostelAllocations.findByStudentId(id).ifPresent(hostelAllocations::delete);
         transportAllocations.deleteByStudentId(id);
         canteenOrders.deleteByStudentId(id);
+        feedback.deleteByStudentId(id);
+        assignmentSubmissions.deleteByStudentId(id);
         students.delete(student);
         if (student.getUserId() != null) {
             users.findById(student.getUserId())
@@ -307,6 +334,16 @@ public class AcademicService {
         }
         if (isBlank(request.email())) {
             throw new BadRequestException("An email is required so the student can sign in");
+        }
+        // The admin writes the section and the year, so the section gets its room and its lab.
+        if (isBlank(request.section())) {
+            throw new BadRequestException("A section is required, for example A");
+        }
+        if (request.section().trim().length() > 20) {
+            throw new BadRequestException("Keep the section under 20 characters");
+        }
+        if (request.year() == null || request.year() < 1 || request.year() > 6) {
+            throw new BadRequestException("The year of study must be between 1 and 6");
         }
         students.findByRollNo(request.rollNo().trim()).ifPresent(existing -> {
             if (!Objects.equals(existing.getId(), existingId)) {
@@ -327,6 +364,8 @@ public class AcademicService {
         }
         student.setCourseId(request.courseId());
         student.setSemester(request.semester() == null ? 1 : request.semester());
+        student.setSection(request.section() == null ? null : request.section().trim().toUpperCase(Locale.ROOT));
+        student.setYear(request.year());
         student.setDepartment(request.department());
     }
 
@@ -638,7 +677,7 @@ public class AcademicService {
     }
 
     public record StudentRequest(String rollNo, String fullName, String email, String password, Long userId,
-                                 Long courseId, Integer semester, String department) {
+                                 Long courseId, Integer semester, String department, String section, Integer year) {
     }
 
     public record FacultyRequest(String empId, String fullName, Long userId, String department, String designation,
