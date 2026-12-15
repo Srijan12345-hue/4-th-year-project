@@ -209,8 +209,8 @@ public class AcademicService {
                 throw new ConflictException("A course with code " + request.code() + " already exists");
             }
         });
-        if (request.semester() != null && (request.semester() < 1 || request.semester() > 12)) {
-            throw new BadRequestException("Semester must be between 1 and 12");
+        if (request.semester() != null && (request.semester() < 1 || request.semester() > 8)) {
+            throw new BadRequestException("Semester must be between 1 and 8");
         }
         if (request.credits() != null && (request.credits() < 1 || request.credits() > 10)) {
             throw new BadRequestException("Credits must be between 1 and 10");
