@@ -10,6 +10,7 @@ import java.security.GeneralSecurityException;
 import java.security.MessageDigest;
 import java.time.Instant;
 import java.util.Base64;
+import lombok.Getter;
 
 /**
  * Creates and checks the short-lived links that let a borrower read an online
@@ -26,6 +27,7 @@ public class ReadTicketService {
     private static final long MAX_LIFETIME_MINUTES = 24 * 60;
 
     private final byte[] secret;
+    @Getter
     private final long lifetimeMinutes;
 
     public ReadTicketService(@Value("${app.jwt.secret}") String secret,
@@ -34,11 +36,7 @@ public class ReadTicketService {
             throw new IllegalStateException("app.jwt.secret (set JWT_SECRET) must be at least 16 characters");
         }
         this.secret = secret.getBytes(StandardCharsets.UTF_8);
-        this.lifetimeMinutes = Math.max(1, Math.min(lifetimeMinutes, MAX_LIFETIME_MINUTES));
-    }
-
-    public long getLifetimeMinutes() {
-        return lifetimeMinutes;
+        this.lifetimeMinutes = Math.clamp(1, MAX_LIFETIME_MINUTES, lifetimeMinutes);
     }
 
     /** Build a new link ticket for a loan, with the time it stops working. */
