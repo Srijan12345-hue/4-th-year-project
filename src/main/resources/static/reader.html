@@ -135,6 +135,7 @@
   }
 </style>
 </head>
+
 <body class="reader">
 
   <header class="bar">
@@ -161,6 +162,12 @@
   <footer class="foot">
     <span id="footNote">This link is temporary and belongs to one loan. It stops working when the loan ends.</span>
   </footer>
+  <span hidden class="error"></span>
+  <span hidden class="state"></span>
+  <span hidden class="book"></span>
+  <span hidden class="mark"></span>
+  <span hidden class="clock"></span>
+  <span hidden class="foot"></script>
 
 <script>
   const API_BASE = window.location.protocol === 'file:'
@@ -257,5 +264,6 @@
 
   load();
 </script>
+
 </body>
 </html>

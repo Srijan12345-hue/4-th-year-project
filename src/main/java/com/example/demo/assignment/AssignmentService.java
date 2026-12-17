@@ -17,6 +17,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.Comparator;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -61,9 +62,11 @@ public class AssignmentService {
                 .collect(Collectors.groupingBy(Enrollment::getCourseId, Collectors.counting()));
         Map<Long, Long> doneByAssignment = submissions.findAll().stream()
                 .collect(Collectors.groupingBy(AssignmentSubmission::getAssignmentId, Collectors.counting()));
-        Map<Long, String> userNameById = users.findAll().stream()
-                .collect(Collectors.toMap(User::getId, user -> user.getFullName() == null
-                        ? user.getEmail() : user.getFullName(), (a, b) -> a));
+        Map<Long, String> userNameById = new HashMap<>();
+        for (User user : users.findAll()) {
+            userNameById.putIfAbsent(user.getId(), user.getFullName() == null
+                    ? user.getEmail() : user.getFullName());
+        }
 
         return assignments.findAll().stream()
                 .filter(assignment -> courseById.containsKey(assignment.getCourseId()))
@@ -112,8 +115,10 @@ public class AssignmentService {
     @Transactional(readOnly = true)
     public List<SubmissionView> submissions(Long assignmentId) {
         Assignment assignment = getAssignment(assignmentId);
-        Map<Long, AssignmentSubmission> byStudent = submissions.findByAssignmentId(assignmentId).stream()
-                .collect(Collectors.toMap(AssignmentSubmission::getStudentId, Function.identity(), (a, b) -> a));
+        Map<Long, AssignmentSubmission> byStudent = new HashMap<>();
+        for (AssignmentSubmission submission : submissions.findByAssignmentId(assignmentId)) {
+            byStudent.putIfAbsent(submission.getStudentId(), submission);
+        }
 
         return enrollments.findByCourseId(assignment.getCourseId()).stream()
                 .map(enrollment -> students.findById(enrollment.getStudentId()).orElse(null))
@@ -147,8 +152,10 @@ public class AssignmentService {
         Map<Long, Course> courseById = courses.findAll().stream()
                 .filter(course -> courseIds.contains(course.getId()))
                 .collect(Collectors.toMap(Course::getId, Function.identity()));
-        Map<Long, AssignmentSubmission> mine = submissions.findByStudentId(student.getId()).stream()
-                .collect(Collectors.toMap(AssignmentSubmission::getAssignmentId, Function.identity(), (a, b) -> a));
+        Map<Long, AssignmentSubmission> mine = new HashMap<>();
+        for (AssignmentSubmission submission : submissions.findByStudentId(student.getId())) {
+            mine.putIfAbsent(submission.getAssignmentId(), submission);
+        }
 
         return assignments.findAll().stream()
                 .filter(assignment -> courseById.containsKey(assignment.getCourseId()))

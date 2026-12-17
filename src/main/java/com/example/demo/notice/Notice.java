@@ -44,8 +44,6 @@ public class Notice {
 
     private LocalDate validTo;
 
-    private Long createdById;
-
     @Column(length = 120)
     private String createdByName;
 

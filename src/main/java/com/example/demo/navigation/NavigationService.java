@@ -247,8 +247,14 @@ public class NavigationService {
     private static Map<String, List<Walkway>> buildGraph(List<Walkway> walkways) {
         Map<String, List<Walkway>> graph = new HashMap<>();
         for (Walkway walkway : walkways) {
-            graph.computeIfAbsent(walkway.from(), key -> new ArrayList<>()).add(walkway);
-            graph.computeIfAbsent(walkway.to(), key -> new ArrayList<>()).add(walkway);
+            for (String end : List.of(walkway.from(), walkway.to())) {
+                List<Walkway> edges = graph.get(end);
+                if (edges == null) {
+                    edges = new ArrayList<>();
+                    graph.put(end, edges);
+                }
+                edges.add(walkway);
+            }
         }
         return graph;
     }

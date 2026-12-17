@@ -52,7 +52,6 @@ public class NoticeService {
         validate(request);
         Notice notice = new Notice();
         apply(notice, request);
-        notice.setCreatedById(author.getId());
         notice.setCreatedByName(author.getFullName());
         Notice saved = notices.save(notice);
         auditLog.record(author, "NOTICE_CREATED", "notice", "Notice '" + saved.getTitle() + "' published",
