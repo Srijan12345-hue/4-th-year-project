@@ -242,16 +242,20 @@ public class CanteenService {
     // -------------------------------------------------------------------- views
 
     public record MenuItemView(Long id, String name, String category, BigDecimal price, boolean available) {
+
     }
 
     public record OrderView(Long id, Long studentId, String studentName, String rollNo, Long itemId,
                             String itemName, BigDecimal unitPrice, Integer quantity, BigDecimal total,
                             String status, LocalDateTime orderedAt, LocalDateTime updatedAt) {
+
     }
 
     public record MenuItemRequest(String name, String category, BigDecimal price, Boolean available) {
+
     }
 
     public record OrderRequest(Long itemId, Integer quantity) {
+
     }
 }

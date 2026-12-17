@@ -107,8 +107,10 @@ public class ReadTicketService {
     }
 
     public record IssuedReadTicket(String ticket, long expiresAtEpochSecond) {
+
     }
 
     public record ReadTicket(long issueId, long userId, long expiresAtEpochSecond) {
+
     }
 }
