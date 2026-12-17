@@ -1283,13 +1283,13 @@
       el('span', { class: gradeClass(course.grade), text: course.grade || '—' })
     ]);
 
+    const header = el('div', { class: 'card' });
     const pdfButton = el('button', {
       class: 'btn outline',
       type: 'button',
       onclick: () => downloadReport(header)
     }, 'Download PDF');
-
-    const header = el('div', { class: 'card' },
+    header.append(
       el('div', { class: 'card-head' },
         el('div', null,
           el('h2', { text: report.fullName || 'My report' }),
@@ -1682,7 +1682,7 @@
       link.click();
       link.remove();
       URL.revokeObjectURL(url);
-    } catch (error) {
+    } catch {
       if (!mount) {
         showPanelError('The PDF report could not be generated right now.');
         return;
@@ -2111,7 +2111,7 @@
       const user = await res.json();
       localStorage.setItem(USER_KEY, JSON.stringify(user));
       signInAs(user);
-    } catch (error) {
+    } catch {
       document.getElementById('loginScreen').hidden = false;
       showLoginError('Cannot reach the server right now.');
     }
@@ -2154,7 +2154,7 @@
       localStorage.setItem(USER_KEY, JSON.stringify(data.user || {}));
       document.getElementById('loginPassword').value = '';
       signInAs(data.user || {});
-    } catch (error) {
+    } catch {
       showLoginError('Cannot reach the server. Is the backend running?');
     } finally {
       button.disabled = false;
@@ -2171,7 +2171,7 @@
     try {
       const cached = JSON.parse(remembered);
       if (cached && cached.fullName) document.getElementById('userName').textContent = cached.fullName;
-    } catch (error) {
+    } catch {
       // Ignore a malformed cache; the session is verified against the server below.
     }
   }

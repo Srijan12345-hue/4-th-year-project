@@ -52,7 +52,7 @@ public class ExamService {
 
     @Transactional(readOnly = true)
     public ExamView get(Long id) {
-        return view(List.of(find(id))).get(0);
+        return view(List.of(find(id))).getFirst();
     }
 
     @Transactional

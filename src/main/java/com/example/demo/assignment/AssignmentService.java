@@ -108,24 +108,6 @@ public class AssignmentService {
         assignments.delete(assignment);
     }
 
-    /** Removes the assignments of a course and the work done for them. */
-    @Transactional
-    public void deleteForCourse(Long courseId) {
-        List<Long> ids = assignments.findByCourseId(courseId).stream()
-                .map(Assignment::getId)
-                .toList();
-        if (!ids.isEmpty()) {
-            submissions.deleteByAssignmentIdIn(ids);
-        }
-        assignments.deleteByCourseId(courseId);
-    }
-
-    /** Removes the work of a deleted student. */
-    @Transactional
-    public void deleteForStudent(Long studentId) {
-        submissions.deleteByStudentId(studentId);
-    }
-
     /** Every student in the subject and whether that student did the assignment. */
     @Transactional(readOnly = true)
     public List<SubmissionView> submissions(Long assignmentId) {

@@ -7,7 +7,6 @@ import com.example.demo.user.User;
 import org.springframework.stereotype.Service;
 
 import java.util.ArrayList;
-import java.util.Collections;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
@@ -154,7 +153,7 @@ public class NavigationService {
                 break;
             }
         }
-        Collections.reverse(path);
+        path = path.reversed();
 
         List<String> steps = new ArrayList<>();
         steps.add("Start at " + from.name() + ".");

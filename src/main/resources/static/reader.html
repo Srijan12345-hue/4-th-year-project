@@ -217,7 +217,7 @@
     let res;
     try {
       res = await fetch(API_BASE + '/api/library/read/' + encodeURIComponent(ticket), { cache: 'no-store' });
-    } catch (error) {
+    } catch {
       stop('The library server did not answer. Check your connection and try again.');
       return;
     }

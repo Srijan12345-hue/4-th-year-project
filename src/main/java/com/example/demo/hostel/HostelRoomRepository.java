@@ -7,8 +7,6 @@ import java.util.Optional;
 
 public interface HostelRoomRepository extends JpaRepository<HostelRoom, Long> {
 
-    List<HostelRoom> findByHostelIdOrderByRoomNumberAsc(Long hostelId);
-
     List<HostelRoom> findAllByOrderByHostelIdAscRoomNumberAsc();
 
     Optional<HostelRoom> findByHostelIdAndRoomNumberIgnoreCase(Long hostelId, String roomNumber);

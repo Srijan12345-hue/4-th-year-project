@@ -61,7 +61,7 @@ public class ReadTicketService {
         try {
             actual = DECODER.decode(ticket.substring(dot + 1));
         } catch (IllegalArgumentException ex) {
-            throw new IllegalArgumentException("This read link is not valid.");
+            throw new IllegalArgumentException("This read link is not valid.", ex);
         }
         if (!MessageDigest.isEqual(sign(payload), actual)) {
             throw new IllegalArgumentException("This read link is not valid.");
@@ -70,7 +70,7 @@ public class ReadTicketService {
         try {
             text = new String(DECODER.decode(payload), StandardCharsets.UTF_8);
         } catch (IllegalArgumentException ex) {
-            throw new IllegalArgumentException("This read link is not valid.");
+            throw new IllegalArgumentException("This read link is not valid.", ex);
         }
         String[] parts = text.split(":");
         if (parts.length != 3) {
@@ -84,7 +84,7 @@ public class ReadTicketService {
             userId = Long.parseLong(parts[1]);
             expiresAt = Long.parseLong(parts[2]);
         } catch (NumberFormatException ex) {
-            throw new IllegalArgumentException("This read link is not valid.");
+            throw new IllegalArgumentException("This read link is not valid.", ex);
         }
         if (Instant.now().getEpochSecond() >= expiresAt) {
             throw new IllegalArgumentException("This read link has expired. Open the Library section again to get a new one.");

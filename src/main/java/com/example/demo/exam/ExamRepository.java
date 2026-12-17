@@ -8,7 +8,5 @@ public interface ExamRepository extends JpaRepository<Exam, Long> {
 
     List<Exam> findAllByOrderByExamDateAscStartTimeAsc();
 
-    long countByCourseId(Long courseId);
-
     void deleteByCourseId(Long courseId);
 }

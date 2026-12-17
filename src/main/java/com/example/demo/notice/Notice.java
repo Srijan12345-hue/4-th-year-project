@@ -60,11 +60,12 @@ public class Notice {
                 .map(String::trim)
                 .filter(token -> !token.isEmpty())
                 .map(token -> {
-                    try {
-                        return Role.valueOf(token.toUpperCase());
-                    } catch (IllegalArgumentException ex) {
-                        return null;
+                    for (Role role : Role.values()) {
+                        if (role.name().equalsIgnoreCase(token)) {
+                            return role;
+                        }
                     }
+                    return null;
                 })
                 .filter(role -> role != null)
                 .collect(Collectors.toCollection(LinkedHashSet::new));

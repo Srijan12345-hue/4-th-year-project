@@ -12,6 +12,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Locale;
@@ -93,7 +94,7 @@ public class CanteenService {
     private void apply(CanteenItem item, MenuItemRequest request) {
         item.setName(request.name().trim());
         item.setCategory(category(request.category()));
-        item.setPrice(request.price().setScale(2, java.math.RoundingMode.HALF_UP));
+        item.setPrice(request.price().setScale(2, RoundingMode.HALF_UP));
         item.setAvailable(request.available() == null || request.available());
     }
 
