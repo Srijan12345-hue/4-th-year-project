@@ -1,0 +1,261 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="color-scheme" content="light">
+<meta name="robots" content="noindex, nofollow">
+<title>Read online · Smart Campus Library</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  :root {
+    --ink: #0f1b2a;
+    --ink-soft: #22334a;
+    --paper: #f6f4ef;
+    --line: #e3dfd6;
+    --muted: #6b7280;
+    --accent: #0f766e;
+    --danger: #b42318;
+    --sans: "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    --serif: "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif;
+  }
+
+  html, body { height: 100%; }
+
+  body {
+    font-family: var(--sans);
+    background: var(--paper);
+    color: var(--ink);
+    display: flex;
+    flex-direction: column;
+    min-height: 100vh;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  .bar {
+    background: var(--ink);
+    color: #e8e5dd;
+    padding: 12px 20px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    flex-wrap: wrap;
+  }
+
+  .brand { display: flex; align-items: center; gap: 12px; }
+  .mark {
+    width: 34px; height: 34px; flex: 0 0 34px;
+    border-radius: 10px;
+    background: linear-gradient(150deg, #2dd4bf, #0f766e);
+    color: #03231f;
+    display: grid; place-items: center;
+    font-family: var(--serif);
+    font-weight: 700; font-size: 13px; letter-spacing: .06em;
+  }
+  .brand-text strong { display: block; font-size: 14.5px; }
+  .brand-text small {
+    display: block; margin-top: 1px;
+    color: #8fa1b5; font-size: 10px;
+    text-transform: uppercase; letter-spacing: .16em;
+  }
+
+  .meta { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
+  .meta[hidden] { display: none; }
+  .book { font-size: 13px; color: #f1efe9; max-width: 44ch; }
+  .clock {
+    font-size: 11.5px;
+    letter-spacing: .06em;
+    text-transform: uppercase;
+    border: 1px solid rgba(45,212,191,.45);
+    background: rgba(45,212,191,.12);
+    color: #86e9dc;
+    border-radius: 99px;
+    padding: 5px 11px;
+    white-space: nowrap;
+  }
+
+  main {
+    flex: 1 1 auto;
+    display: flex;
+    flex-direction: column;
+    padding: 18px 20px;
+    min-height: 0;
+  }
+
+  .state {
+    margin: auto;
+    max-width: 46ch;
+    text-align: center;
+    font-size: 14px;
+    line-height: 1.6;
+    color: var(--ink-soft);
+  }
+  .state[hidden] { display: none; }
+  .state.error { color: var(--danger); }
+
+  .frame-wrap {
+    flex: 1 1 auto;
+    min-height: 60vh;
+    background: #fff;
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    overflow: hidden;
+    box-shadow: 0 18px 40px -28px rgba(15,27,42,.45);
+  }
+  .frame-wrap[hidden] { display: none; }
+  .frame-wrap iframe {
+    display: block;
+    width: 100%;
+    height: 100%;
+    min-height: 60vh;
+    border: 0;
+  }
+
+  .foot {
+    padding: 10px 20px 16px;
+    font-size: 11.5px;
+    line-height: 1.6;
+    color: var(--muted);
+  }
+
+  /* Printing must not create a copy of the loan. */
+  @media print {
+    body { background: #fff; }
+    .bar, main, .foot { display: none !important; }
+    body::before {
+      content: "This book is on loan. Printing and saving are not allowed.";
+      display: block;
+      padding: 40px;
+      font-family: var(--sans);
+      font-size: 14px;
+      color: #000;
+    }
+  }
+</style>
+</head>
+<body class="reader">
+
+  <header class="bar">
+    <div class="brand">
+      <span class="mark" aria-hidden="true">SC</span>
+      <span class="brand-text">
+        <strong>Smart Campus Library</strong>
+        <small>Read online</small>
+      </span>
+    </div>
+    <div class="meta" id="meta" hidden>
+      <span class="book" id="bookTitle"></span>
+      <span class="clock" id="clock"></span>
+    </div>
+  </header>
+
+  <main id="main">
+    <p class="state" id="state">Checking your loan…</p>
+    <div class="frame-wrap" id="frameWrap" hidden>
+      <iframe id="viewer" title="Book pages" referrerpolicy="no-referrer" allow="fullscreen"></iframe>
+    </div>
+  </main>
+
+  <footer class="foot">
+    <span id="footNote">This link is temporary and belongs to one loan. It stops working when the loan ends.</span>
+  </footer>
+
+<script>
+  const API_BASE = window.location.protocol === 'file:'
+    ? 'http://localhost:8082'
+    : window.location.origin;
+
+  const ticket = new URLSearchParams(window.location.search).get('ticket') || '';
+
+  const stateEl = document.getElementById('state');
+  const frameWrap = document.getElementById('frameWrap');
+  const viewer = document.getElementById('viewer');
+  const meta = document.getElementById('meta');
+  const bookTitle = document.getElementById('bookTitle');
+  const clock = document.getElementById('clock');
+  const footNote = document.getElementById('footNote');
+
+  let closesAt = 0;
+  let timer = null;
+
+  function pad(value) {
+    return String(value).padStart(2, '0');
+  }
+
+  function stop(message) {
+    if (timer) {
+      clearInterval(timer);
+      timer = null;
+    }
+    viewer.removeAttribute('src');
+    frameWrap.hidden = true;
+    meta.hidden = true;
+    stateEl.hidden = false;
+    stateEl.className = 'state error';
+    stateEl.textContent = message;
+    footNote.textContent = 'Go back to the student portal, open Library, and press Read again.';
+  }
+
+  function tick() {
+    const left = closesAt - Date.now();
+    if (left <= 0) {
+      stop('This read link has expired. Open the Library section again to get a new one.');
+      return;
+    }
+    const total = Math.floor(left / 1000);
+    clock.textContent = 'Closes in ' + Math.floor(total / 60) + ':' + pad(total % 60);
+  }
+
+  async function load() {
+    if (!ticket) {
+      stop('This page needs a read link. Open the Library section and press Read.');
+      return;
+    }
+
+    let res;
+    try {
+      res = await fetch(API_BASE + '/api/library/read/' + encodeURIComponent(ticket), { cache: 'no-store' });
+    } catch (error) {
+      stop('The library server did not answer. Check your connection and try again.');
+      return;
+    }
+
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      stop(data.message || 'This read link cannot be used any more.');
+      return;
+    }
+
+    closesAt = new Date(data.expiresAt).getTime();
+    if (!Number.isFinite(closesAt)) {
+      closesAt = Date.now() + (Number(data.lifetimeMinutes) || 60) * 60000;
+    }
+
+    document.title = (data.title || 'Book') + ' · Read online';
+    bookTitle.textContent = data.title || 'Book';
+    meta.hidden = false;
+    viewer.src = data.viewerUrl;
+    stateEl.hidden = true;
+    frameWrap.hidden = false;
+    footNote.textContent = 'Temporary access for one loan. Download and printing are turned off by the library. '
+      + 'The librarian records each issue and return.';
+    tick();
+    timer = setInterval(tick, 1000);
+  }
+
+  // Keep the loan off the local disk: no save, no print, no right-click menu.
+  document.addEventListener('contextmenu', event => event.preventDefault());
+  document.addEventListener('dragstart', event => event.preventDefault());
+  document.addEventListener('keydown', event => {
+    const key = (event.key || '').toLowerCase();
+    if ((event.ctrlKey || event.metaKey) && (key === 's' || key === 'p' || key === 'u')) {
+      event.preventDefault();
+    }
+  });
+
+  load();
+</script>
+</body>
+</html>
