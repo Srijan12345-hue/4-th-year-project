@@ -170,6 +170,39 @@ public class NavigationService {
         return new RouteView(from, to, total, minutes, path, steps);
     }
 
+    /** Places on the campus map that match a word in the name, type or description. */
+    public List<Place> search(User user, String query) {
+        String needle = query == null ? "" : query.trim().toLowerCase(Locale.ROOT);
+        if (needle.isEmpty()) {
+            return List.of();
+        }
+        Campus campus = campusFor(user);
+        return campus.places().stream()
+                .filter(place -> matches(place, needle))
+                .sorted(Comparator.comparingInt((Place place) -> rank(place, needle))
+                        .thenComparing(Place::name))
+                .toList();
+    }
+
+    private static boolean matches(Place place, String needle) {
+        return contains(place.name(), needle)
+                || contains(place.category(), needle)
+                || contains(place.description(), needle);
+    }
+
+    private static boolean contains(String value, String needle) {
+        return value != null && value.toLowerCase(Locale.ROOT).contains(needle);
+    }
+
+    /** A name that starts with the word comes first, then a name that contains it. */
+    private static int rank(Place place, String needle) {
+        String name = place.name() == null ? "" : place.name().toLowerCase(Locale.ROOT);
+        if (name.startsWith(needle)) {
+            return 0;
+        }
+        return name.contains(needle) ? 1 : 2;
+    }
+
     // ------------------------------------------------------ student's own rooms
 
     /**

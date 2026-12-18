@@ -6,14 +6,14 @@ import org.springframework.stereotype.Component;
 import javax.crypto.Mac;
 import javax.crypto.spec.SecretKeySpec;
 import java.nio.charset.StandardCharsets;
+import java.security.GeneralSecurityException;
 import java.security.MessageDigest;
 import java.time.Instant;
 import java.util.Base64;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
-/**
- * Minimal HS256 JSON Web Token implementation (header.payload.signature) so the
+/** Minimal HS256 JSON Web Token implementation (header.payload.signature) so the
  * project needs no extra dependency. Mirrors the JWT login described in the report.
  */
 @Component
@@ -86,7 +86,7 @@ public class JwtService {
             Mac mac = Mac.getInstance(HMAC_ALGORITHM);
             mac.init(new SecretKeySpec(secret, HMAC_ALGORITHM));
             return mac.doFinal(signingInput.getBytes(StandardCharsets.UTF_8));
-        } catch (Exception ex) {
+        } catch (GeneralSecurityException ex) {
             throw new IllegalStateException("Unable to sign token", ex);
         }
     }
@@ -113,5 +113,6 @@ public class JwtService {
     }
 
     public record TokenClaims(String subject, String role, long expiresAtEpochSecond) {
+
     }
 }

@@ -36,7 +36,7 @@ public class ReadTicketService {
             throw new IllegalStateException("app.jwt.secret (set JWT_SECRET) must be at least 16 characters");
         }
         this.secret = secret.getBytes(StandardCharsets.UTF_8);
-        this.lifetimeMinutes = Math.clamp(1, MAX_LIFETIME_MINUTES, lifetimeMinutes);
+        this.lifetimeMinutes = Math.clamp(lifetimeMinutes, 1, MAX_LIFETIME_MINUTES);
     }
 
     /** Build a new link ticket for a loan, with the time it stops working. */

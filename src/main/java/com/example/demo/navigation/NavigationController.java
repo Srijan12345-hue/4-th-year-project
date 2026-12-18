@@ -7,6 +7,8 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
+import java.util.List;
+
 /** Campus map and walking directions. Students only. */
 @RestController
 @RequestMapping("/api/navigation")
@@ -25,6 +27,13 @@ public class NavigationController {
     @PreAuthorize("hasRole('STUDENT')")
     public NavigationService.MapView places() {
         return navigationService.map(currentUser.require());
+    }
+
+    /** Places on the campus map that match the search text. */
+    @GetMapping("/search")
+    @PreAuthorize("hasRole('STUDENT')")
+    public List<NavigationService.Place> search(@RequestParam(name = "q", defaultValue = "") String query) {
+        return navigationService.search(currentUser.require(), query);
     }
 
     /** The shortest walking route between two places. */

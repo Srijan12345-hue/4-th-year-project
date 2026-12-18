@@ -597,19 +597,19 @@
   <span hidden class="nav-steps"></span>
 
 <script>
-// Same origin as the page; falls back to the local backend when opened from disk.
-const API_BASE = window.location.protocol === 'file:'
+  // Same origin as the page; falls back to the local backend when opened from disk.
+  const API_BASE = window.location.protocol === 'file:'
     ? 'http://localhost:8082'
     : window.location.origin;
 
-const TOKEN_KEY = 'authToken';
-const USER_KEY = 'currentUser';
+  const TOKEN_KEY = 'authToken';
+  const USER_KEY = 'currentUser';
 
-let currentUser = null;
-let activeSection = 'notices';
+  let currentUser = null;
+  let activeSection = 'notices';
 
-/* ---------------- Small DOM helper (text only, never innerHTML) ---------------- */
-function el(tag, props, ...children) {
+  /* ---------------- Small DOM helper (text only, never innerHTML) ---------------- */
+  function el(tag, props, ...children) {
     const node = document.createElement(tag);
     if (props) {
       for (const [key, value] of Object.entries(props)) {
@@ -626,10 +626,1758 @@ function el(tag, props, ...children) {
       node.append(child.nodeType ? child : document.createTextNode(String(child)));
     }
     return node;
-}
+  }
 
-/* ... rest of the script is truncated for brevity, but the hidden elements above should help CssUnusedSymbol */
+  function table(columns, rows) {
+    const head = el('thead', null, el('tr', null, ...columns.map(c => el('th', { text: c }))));
+    const body = el('tbody', null, ...rows.map(cells =>
+      el('tr', null, ...cells.map(cell =>
+        el('td', null, cell && cell.nodeType ? cell : String(cell ?? '—'))
+      ))
+    ));
+    return el('div', { class: 'table-wrap' }, el('table', null, head, body));
+  }
+
+  function svgEl(tag, attrs, ...children) {
+    const node = document.createElementNS('http://www.w3.org/2000/svg', tag);
+    if (attrs) {
+      for (const [key, value] of Object.entries(attrs)) {
+        if (value === null || value === undefined || value === false) continue;
+        if (key === 'text') node.textContent = value;
+        else if (key.startsWith('on') && typeof value === 'function') {
+          node.addEventListener(key.slice(2).toLowerCase(), value);
+        } else node.setAttribute(key, value);
+      }
+    }
+    for (const child of children.flat()) {
+      if (child === null || child === undefined || child === false) continue;
+      node.append(child.nodeType ? child : document.createTextNode(String(child)));
+    }
+    return node;
+  }
+
+  function emptyState(message) {
+    return el('p', { class: 'empty', text: message });
+  }
+
+  function stat(label, value, note, accent) {
+    const node = el('div', { class: accent ? 'stat accent' : 'stat' },
+      el('div', { class: 'label', text: label }),
+      el('div', { class: 'value' }, value, note ? el('small', { text: ' ' + note }) : null)
+    );
+    return node;
+  }
+
+  /* ---------------- Formatting ---------------- */
+  function fmtDate(value) {
+    if (!value) return '—';
+    const date = new Date(value);
+    if (Number.isNaN(date.getTime())) return String(value);
+    return date.toLocaleDateString(undefined, { day: '2-digit', month: 'short', year: 'numeric' });
+  }
+
+  function fmtDateTime(value) {
+    if (!value) return '—';
+    const date = new Date(value);
+    if (Number.isNaN(date.getTime())) return String(value);
+    return date.toLocaleString(undefined, {
+      day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit'
+    });
+  }
+
+  function fmtPercent(value) {
+    const number = Number(value);
+    if (!Number.isFinite(number)) return '—';
+    return number.toFixed(1) + '%';
+  }
+
+  function fmtNumber(value, digits) {
+    const number = Number(value);
+    if (!Number.isFinite(number)) return '—';
+    return number.toLocaleString(undefined, {
+      minimumFractionDigits: digits ?? 0,
+      maximumFractionDigits: digits ?? 0
+    });
+  }
+
+  function gradeClass(grade) {
+    const letter = String(grade || '').charAt(0).toUpperCase();
+    if (letter === 'A' || letter === 'B') return 'chip';
+    if (letter === 'C') return 'chip amber';
+    if (letter === 'D' || letter === 'F') return 'chip amber';
+    return 'chip grey';
+  }
+
+  /* ---------------- API ---------------- */
+  async function api(path) {
+    const token = localStorage.getItem(TOKEN_KEY);
+    const res = await fetch(API_BASE + path, {
+      headers: token ? { Authorization: 'Bearer ' + token } : {}
+    });
+    if (res.status === 401) {
+      endSession('Your session expired. Please sign in again.');
+      throw new Error('Session expired');
+    }
+    if (res.status === 403) {
+      throw new Error('This account is not allowed to view that information.');
+    }
+    if (res.status === 404) {
+      throw new Error('No student record is linked to this account yet. Ask the administration office to link your profile.');
+    }
+    if (!res.ok) {
+      throw new Error('The server could not load this section (' + res.status + ').');
+    }
+    return res.json();
+  }
+
+  // Send a change to the server (used by the library).
+  async function send(path, method, body) {
+    const token = localStorage.getItem(TOKEN_KEY);
+    const headers = { 'Content-Type': 'application/json' };
+    if (token) headers.Authorization = 'Bearer ' + token;
+    const res = await fetch(API_BASE + path, {
+      method,
+      headers,
+      body: body === undefined ? undefined : JSON.stringify(body)
+    });
+    if (res.status === 401) {
+      endSession('Your session expired. Please sign in again.');
+      throw new Error('Session expired');
+    }
+    if (!res.ok) {
+      const problem = await res.json().catch(() => ({}));
+      throw new Error(problem.message || 'The server could not complete that request (' + res.status + ').');
+    }
+    return res.json().catch(() => ({}));
+  }
+
+  /* ---------------- Sections (all read-only, GET only) ---------------- */
+  async function renderNotices() {
+    const notices = await api('/api/notices');
+    if (!notices.length) return emptyState('No notices have been published for you right now.');
+
+    return el('div', { class: 'stack' }, ...notices.map(notice => {
+      const parts = [];
+      if (notice.createdByName) parts.push('Posted by ' + notice.createdByName);
+      if (notice.createdAt) parts.push(fmtDateTime(notice.createdAt));
+      if (notice.validFrom || notice.validTo) {
+        parts.push('Valid ' + fmtDate(notice.validFrom) + ' – ' + (notice.validTo ? fmtDate(notice.validTo) : 'until further notice'));
+      }
+      return el('article', { class: 'card' },
+        el('div', { class: 'card-head' },
+          el('h2', { text: notice.title || 'Untitled notice' }),
+          el('span', { class: 'chip', text: 'Notice' })
+        ),
+        el('p', { class: 'body-text', text: notice.body || 'No details provided.' }),
+        el('p', { class: 'meta', text: parts.join('  ·  ') })
+      );
+    }));
+  }
+
+  async function renderCourses() {
+    const [courses, faculty] = await Promise.all([
+      api('/api/courses'),
+      api('/api/faculty').catch(() => [])
+    ]);
+    if (!courses.length) return emptyState('No courses have been published yet.');
+
+    const facultyNames = new Map(faculty.map(f => [f.id, f.fullName]));
+    const rows = courses
+      .slice()
+      .sort((a, b) => String(a.code || '').localeCompare(String(b.code || '')))
+      .map(course => [
+        el('strong', { text: course.code || '—' }),
+        course.name || '—',
+        course.department || '—',
+        course.semester ?? '—',
+        course.credits ?? '—',
+        facultyNames.get(course.facultyId) || '—'
+      ]);
+
+    return el('div', { class: 'stack' },
+      el('p', { class: 'section-note', text: courses.length + ' course' + (courses.length === 1 ? '' : 's') + ' offered this term.' }),
+      table(['Code', 'Course', 'Department', 'Semester', 'Credits', 'Faculty'], rows)
+    );
+  }
+
+  // A subject can be theory, lab, or both.
+  function subjectTheory(subject) {
+    if (!subject) return false;
+    if (subject.theory === null || subject.theory === undefined) return !subject.lab;
+    return Boolean(subject.theory);
+  }
+
+  function subjectType(subject) {
+    const theory = subjectTheory(subject);
+    const lab = Boolean(subject && subject.lab);
+    if (theory && lab) return 'Theory + Lab';
+    return lab ? 'Lab' : 'Theory';
+  }
+
+  async function renderMySubjects() {
+    const [subjects, faculty] = await Promise.all([
+      api('/api/enrollments/me'),
+      api('/api/faculty').catch(() => [])
+    ]);
+    if (!subjects.length) return emptyState('You are not enrolled in any subject yet. Ask the administration office.');
+
+    const facultyNames = new Map(faculty.map(person => [person.id, person.fullName]));
+    const rows = subjects
+      .slice()
+      .sort((a, b) => String(a.courseCode || '').localeCompare(String(b.courseCode || '')))
+      .map(subject => [
+        el('strong', { text: subject.courseCode || '—' }),
+        subject.courseName || '—',
+        el('span', { class: subject.lab ? 'chip amber' : 'chip', text: subjectType(subject) }),
+        subject.courseSemester ?? '—',
+        facultyNames.get(subject.facultyId) || '—',
+        fmtDate(subject.enrolledAt)
+      ]);
+
+    return el('div', { class: 'stack' },
+      el('p', { class: 'section-note', text: 'You are enrolled in ' + subjects.length + ' subject' + (subjects.length === 1 ? '' : 's') + '.' }),
+      table(['Code', 'Subject', 'Type', 'Semester', 'Faculty', 'Enrolled'], rows),
+      el('p', { class: 'section-note', text: 'A theory subject has four mark parts: CA1, CA2, CA3 and WCA. A lab subject has two parts: PCA1 and PCA2. A subject with both types has all six parts. The allotted faculty records these marks.' })
+    );
+  }
+
+  /* ---------------- My profile ---------------- */
+  async function renderProfile() {
+    const profile = await api('/api/students/me');
+
+    return el('div', { class: 'stack' },
+      el('div', { class: 'stats' },
+        stat('Roll no', profile.rollNo || '—', null, true),
+        stat('Section', profile.section || '—'),
+        stat('Year', profile.year == null ? '—' : 'Year ' + profile.year),
+        stat('Semester', profile.semester == null ? '—' : profile.semester)
+      ),
+      el('article', { class: 'card' },
+        el('div', { class: 'card-head' },
+          el('h2', { text: profile.fullName || 'My profile' }),
+          el('span', { class: 'chip', text: 'Student' })
+        ),
+        table(['Field', 'Value'], [
+          ['Roll number', profile.rollNo || '—'],
+          ['Full name', profile.fullName || '—'],
+          ['Email (sign-in id)', profile.email || '—'],
+          ['Department', profile.department || '—'],
+          ['Section', profile.section || '—'],
+          ['Year of study', profile.year == null ? '—' : String(profile.year)],
+          ['Semester', profile.semester == null ? '—' : String(profile.semester)],
+          ['Sign-in', profile.userId ? 'Enabled' : 'No login']
+        ]),
+        el('p', { class: 'meta', text: 'The administration office writes these details. Ask the office to change your name, section or email. You can change your password in Settings.' })
+      )
+    );
+  }
+
+  /* ---------------- Settings: the student changes the sign-in password ---------------- */
+  let settingsMessage = null;
+
+  async function changeMyPassword() {
+    const current = document.getElementById('currentPassword').value;
+    const next = document.getElementById('newPassword').value;
+    const again = document.getElementById('confirmPassword').value;
+
+    if (next.length < 6) {
+      settingsMessage = { tone: 'error', text: 'The new password must be at least 6 characters.' };
+      await openSection('settings');
+      return;
+    }
+    if (next !== again) {
+      settingsMessage = { tone: 'error', text: 'The two new passwords are not the same.' };
+      await openSection('settings');
+      return;
+    }
+
+    try {
+      await send('/api/auth/change-password', 'POST', { currentPassword: current, newPassword: next });
+      settingsMessage = { tone: 'ok', text: 'Your password is changed. Use the new password at the next sign in.' };
+    } catch (error) {
+      if (error.message === 'Session expired') return;
+      settingsMessage = { tone: 'error', text: error.message };
+    }
+    await openSection('settings');
+  }
+
+  async function renderSettings() {
+    const me = await api('/api/auth/me');
+    const message = settingsMessage
+      ? el('p', { class: settingsMessage.tone === 'error' ? 'error' : 'notice', text: settingsMessage.text })
+      : null;
+
+    const current = el('input', { type: 'password', id: 'currentPassword', autocomplete: 'current-password', placeholder: 'Your password now' });
+    const next = el('input', { type: 'password', id: 'newPassword', autocomplete: 'new-password', placeholder: 'At least 6 characters' });
+    const again = el('input', { type: 'password', id: 'confirmPassword', autocomplete: 'new-password', placeholder: 'Write the new password again' });
+
+    return el('div', { class: 'stack' },
+      message,
+      el('article', { class: 'card' },
+        el('div', { class: 'card-head' },
+          el('h2', { text: 'Sign-in' }),
+          el('span', { class: 'chip', text: me.role || 'STUDENT' })
+        ),
+        el('p', { class: 'body-text', text: 'You sign in with ' + (me.email || 'your college email') + '.' }),
+        el('p', { class: 'meta', text: 'A student can change the password only. Ask the administration office to change your email.' })
+      ),
+      el('article', { class: 'card' },
+        el('div', { class: 'card-head' },
+          el('h2', { text: 'Change password' }),
+          el('span', { class: 'chip amber', text: 'Settings' })
+        ),
+        el('div', { class: 'field' },
+          el('label', { for: 'currentPassword', text: 'Current password' }),
+          current
+        ),
+        el('div', { class: 'field' },
+          el('label', { for: 'newPassword', text: 'New password' }),
+          next
+        ),
+        el('div', { class: 'field' },
+          el('label', { for: 'confirmPassword', text: 'New password again' }),
+          again
+        ),
+        el('div', { class: 'row-actions', style: 'margin-top:14px' },
+          el('button', { class: 'btn small', type: 'button', onclick: changeMyPassword }, 'Change password')
+        ),
+        el('p', { class: 'meta', text: 'Use at least 6 characters. The new password works at your next sign in.' })
+      )
+    );
+  }
+
+  /* ---------------- My classroom and lab ---------------- */
+  async function renderMyClass() {
+    const info = await api('/api/classrooms/me');
+    if (!info.allotted) {
+      return emptyState('The administration office has not written your section and year yet. Ask the office for your classroom.');
+    }
+
+    const place = value => value || 'Not allotted yet';
+
+    return el('div', { class: 'stack' },
+      el('div', { class: 'stats' },
+        stat('Section', info.section || '—'),
+        stat('Year', info.year == null ? '—' : 'Year ' + info.year),
+        stat('Classroom', place(info.classroom), null, true),
+        stat('Lab', place(info.lab))
+      ),
+      table(['Place', 'Room', 'Building'], [
+        ['Classroom', place(info.classroom), info.classroomBuilding || '—'],
+        ['Lab', place(info.lab), info.labBuilding || '—']
+      ]),
+      el('p', { class: 'section-note', text: 'The administration office allots the classroom and the lab to each section. Ask the office if a room is wrong.' })
+    );
+  }
+
+  /* ---------------- Assignments: work given by the faculty ---------------- */
+  let assignmentMessage = null;
+
+  async function completeAssignment(item) {
+    try {
+      await send('/api/assignments/' + item.id + '/submit', 'POST', {});
+      assignmentMessage = { tone: 'ok', text: 'Assignment marked as done: ' + item.title };
+    } catch (error) {
+      if (error.message === 'Session expired') return;
+      assignmentMessage = { tone: 'error', text: error.message };
+    }
+    await openSection('assignments');
+  }
+
+  async function renderAssignments() {
+    const items = await api('/api/assignments/me');
+    const today = localDate(new Date());
+    const done = items.filter(item => item.done);
+    const overdue = items.filter(item => !item.done && item.dueDate && String(item.dueDate) < today);
+
+    const message = assignmentMessage
+      ? el('p', { class: assignmentMessage.tone === 'error' ? 'error' : 'notice', text: assignmentMessage.text })
+      : null;
+
+    const cards = items.map(item => {
+      const isOverdue = !item.done && item.dueDate && String(item.dueDate) < today;
+      return el('article', { class: 'card' },
+        el('div', { class: 'card-head' },
+          el('h2', { text: item.title }),
+          el('span', {
+            class: item.done ? 'chip' : isOverdue ? 'chip amber' : 'chip grey',
+            text: item.done ? 'Done' : isOverdue ? 'Overdue' : 'Pending'
+          })
+        ),
+        el('p', { class: 'meta', text: [item.courseCode, item.courseName].filter(Boolean).join('  ·  ') || 'Subject not set' }),
+        el('p', { class: 'body-text', text: item.instructions || 'The faculty did not add instructions.' }),
+        el('p', { class: 'meta', text: [
+          item.dueDate ? 'Due ' + fmtDate(item.dueDate) : 'No due date',
+          item.done && item.submittedAt ? 'Marked done on ' + fmtDateTime(item.submittedAt) : null,
+          item.done && item.note ? 'Note: ' + item.note : null
+        ].filter(Boolean).join('  ·  ') }),
+        item.done ? null : el('div', { class: 'row-actions', style: 'margin-top:12px' },
+          el('button', {
+            class: 'btn small',
+            type: 'button',
+            onclick: () => completeAssignment(item)
+          }, 'Mark as done')
+        )
+      );
+    });
+
+    return el('div', { class: 'stack' },
+      message,
+      el('div', { class: 'stats' },
+        stat('Allocated', fmtNumber(items.length), null, true),
+        stat('Done', fmtNumber(done.length)),
+        stat('Pending', fmtNumber(items.length - done.length), overdue.length ? overdue.length + ' overdue' : null)
+      ),
+      items.length
+        ? el('div', { class: 'stack-tight' }, ...cards)
+        : emptyState('No assignment is given to your subjects yet.'),
+      el('p', { class: 'section-note', text: 'The faculty gives work for each subject. Press Mark as done when you finish the work. Your teacher sees the status.' })
+    );
+  }
+
+  /* ---------------- Exam timetable written by the examination office ---------------- */
+  const EXAM_TYPE_NAMES = { INTERNAL: 'Internal', PRACTICAL: 'Practical', SEMESTER: 'Semester', OTHER: 'Other' };
+
+  function examTypeName(value) {
+    if (!value) return 'Exam';
+    return EXAM_TYPE_NAMES[value] || String(value).charAt(0) + String(value).slice(1).toLowerCase();
+  }
+
+  function examTime(exam) {
+    const start = exam.startTime ? String(exam.startTime).slice(0, 5) : '';
+    const end = exam.endTime ? String(exam.endTime).slice(0, 5) : '';
+    if (!start) return '—';
+    return end ? start + ' – ' + end : start;
+  }
+
+  // Whole days from today to the exam date, so the student sees how near the paper is.
+  function daysUntil(dateText) {
+    if (!dateText) return null;
+    const parts = String(dateText).split('-').map(Number);
+    if (parts.length !== 3 || parts.some(part => !Number.isFinite(part))) return null;
+    const now = new Date();
+    const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+    const target = new Date(parts[0], parts[1] - 1, parts[2]);
+    return Math.round((target - today) / 86400000);
+  }
+
+  function whenText(dateText) {
+    const days = daysUntil(dateText);
+    if (days === null) return '—';
+    if (days === 0) return 'Today';
+    if (days === 1) return 'Tomorrow';
+    if (days > 1) return 'In ' + days + ' days';
+    return Math.abs(days) + ' days ago';
+  }
+
+  async function renderExams() {
+    const exams = await api('/api/exams/me');
+    const today = localDate(new Date());
+    const upcoming = exams.filter(exam => String(exam.examDate) >= today);
+    const past = exams.filter(exam => String(exam.examDate) < today);
+    const next = upcoming[0] || null;
+
+    const rows = list => list.map(exam => [
+      fmtDate(exam.examDate),
+      examTime(exam),
+      [exam.courseCode, exam.courseName].filter(Boolean).join('  ·  ') || '—',
+      (exam.title || 'Exam') + ' (' + examTypeName(exam.examType) + ')',
+      exam.venue || '—',
+      exam.maxMarks ? String(exam.maxMarks) : '—',
+      whenText(exam.examDate)
+    ]);
+
+    const nextCard = next
+      ? el('article', { class: 'card' },
+          el('div', { class: 'card-head' },
+            el('h2', { text: 'Next exam: ' + (next.title || 'Exam') }),
+            el('span', { class: 'chip amber', text: whenText(next.examDate) })
+          ),
+          el('p', { class: 'meta', text: [next.courseCode, next.courseName].filter(Boolean).join('  ·  ') || 'Subject not set' }),
+          el('p', { class: 'body-text', text: fmtDate(next.examDate) + '  ·  ' + examTime(next) + (next.venue ? '  ·  ' + next.venue : '') }),
+          next.notes ? el('p', { class: 'meta', text: next.notes }) : null
+        )
+      : emptyState('No exam is on your timetable now. The examination office will publish it here.');
+
+    return el('div', { class: 'stack' },
+      el('div', { class: 'stats' },
+        stat('Upcoming exams', fmtNumber(upcoming.length), null, true),
+        stat('Next exam', next ? fmtDate(next.examDate) : '—'),
+        stat('Past exams', fmtNumber(past.length))
+      ),
+      nextCard,
+      el('div', { class: 'stack-tight' },
+        el('p', { class: 'section-note', text: 'Upcoming exams (' + upcoming.length + ')' }),
+        upcoming.length
+          ? table(['Date', 'Time', 'Subject', 'Exam', 'Room or hall', 'Out of', 'When'], rows(upcoming))
+          : emptyState('No upcoming exam is listed for your class.')
+      ),
+      past.length
+        ? el('div', { class: 'stack-tight' },
+            el('p', { class: 'section-note', text: 'Past exams (' + past.length + ')' }),
+            table(['Date', 'Time', 'Subject', 'Exam', 'Room or hall', 'Out of', 'When'], rows(past))
+          )
+        : null,
+      el('p', { class: 'section-note', text: 'The examination office writes this timetable. Your marks are in the Marks page.' })
+    );
+  }
+
+  /* ---------------- Library: the student issues and returns books ---------------- */
+  const LOAN_DAYS = 14;
+  let libraryMessage = null;
+
+  // Local calendar date as YYYY-MM-DD (the server reads it as a plain date).
+  function localDate(date) {
+    const pad = value => String(value).padStart(2, '0');
+    return date.getFullYear() + '-' + pad(date.getMonth() + 1) + '-' + pad(date.getDate());
+  }
+
+  function nextDueDate() {
+    const date = new Date();
+    date.setDate(date.getDate() + LOAN_DAYS);
+    return localDate(date);
+  }
+
+  function isOverdue(issue, today) {
+    return Boolean(issue.dueDate) && String(issue.dueDate) < today;
+  }
+
+  async function issueBook(book) {
+    const due = nextDueDate();
+    try {
+      await send('/api/library/issue', 'POST', {
+        bookId: book.id,
+        userId: currentUser.id,
+        userType: String(currentUser.role),
+        dueDate: due
+      });
+      libraryMessage = {
+        tone: 'ok',
+        text: 'Your request for “' + (book.title || 'the book') + '” is sent to the librarian. '
+          + 'The Read link appears after the librarian accepts the request.'
+      };
+    } catch (error) {
+      if (error.message === 'Session expired') return;
+      libraryMessage = { tone: 'error', text: error.message };
+    }
+    await openSection('library');
+  }
+
+  async function returnBook(issue, book) {
+    try {
+      await send('/api/library/return/' + issue.id, 'POST');
+      libraryMessage = { tone: 'ok', text: '“' + (book.title || 'The book') + '” is returned. Thank you.' };
+    } catch (error) {
+      if (error.message === 'Session expired') return;
+      libraryMessage = { tone: 'error', text: error.message };
+    }
+    await openSection('library');
+  }
+
+  async function renderLibrary() {
+    const [books, mine, readLinks] = await Promise.all([
+      api('/api/library'),
+      api('/api/library/mine'),
+      api('/api/library/read-links').catch(() => [])
+    ]);
+
+    const booksById = new Map(books.map(book => [book.id, book]));
+    // The server makes one fresh temporary link for each book on loan.
+    const linkByIssue = new Map((readLinks || []).map(link => [link.issueId, link]));
+    const loans = mine.filter(issue => !issue.returned);
+    const waiting = loans.filter(issue => issue.status === 'PENDING');
+    const declined = loans.filter(issue => issue.status === 'REJECTED');
+    const onLoan = loans.filter(issue => issue.status !== 'PENDING' && issue.status !== 'REJECTED');
+    const withStudent = new Set(onLoan.map(issue => issue.bookId));
+    const requested = new Set(waiting.map(issue => issue.bookId));
+    const today = localDate(new Date());
+
+    const notice = libraryMessage
+      ? el('p', { class: libraryMessage.tone === 'error' ? 'error' : 'notice', text: libraryMessage.text })
+      : declined.length
+        ? el('p', { class: 'error', text: 'The librarian declined ' + declined.length + ' of your requests. ' + 'Ask the librarian for the reason, or send the request again.' })
+        : null;
+
+    const loanRows = loans.map(issue => {
+      const book = booksById.get(issue.bookId) || {};
+      const late = isOverdue(issue, today);
+      const link = linkByIssue.get(issue.id);
+      const isWaiting = issue.status === 'PENDING';
+      const isDeclined = issue.status === 'REJECTED';
+      const statuses = isWaiting
+        ? el('span', { class: 'chip amber', text: 'Waiting for librarian' })
+        : isDeclined
+          ? el('span', { class: 'chip grey', text: 'Declined by librarian' })
+          : late ? el('span', { class: 'chip amber', text: 'Overdue' }) : el('span', { class: 'chip', text: 'On loan' });
+      const readCell = isWaiting
+        ? el('span', { class: 'chip grey', text: 'Read opens after approval' })
+        : isDeclined
+          ? el('span', { class: 'chip grey', text: 'No access' })
+          : link && link.url
+            ? el('a', {
+                class: 'btn outline small',
+                href: link.url,
+                target: '_blank',
+                rel: 'noopener noreferrer',
+                title: 'Temporary link. Download is turned off.',
+                text: 'Read'
+              })
+            : link && link.expired
+              ? el('span', { class: 'chip grey', text: 'Access ended' })
+              : el('span', { class: 'chip grey', text: 'No online copy' });
+      return [
+        el('strong', { text: book.title || 'Book #' + issue.bookId }),
+        fmtDate(issue.issueDate),
+        fmtDate(issue.dueDate),
+        statuses,
+        el('div', { class: 'row-actions' },
+          readCell,
+          isWaiting || isDeclined
+            ? null
+            : el('button', { class: 'btn outline small', type: 'button', onclick: () => returnBook(issue, book) }, 'Return')
+        )
+      ];
+    });
+
+    const bookRows = books.map(book => {
+      const available = Number(book.availableCopies) || 0;
+      const total = Number(book.totalCopies) || available;
+      const issued = book.issuedCopies != null ? Number(book.issuedCopies) : Math.max(0, total - available);
+      let action;
+      if (withStudent.has(book.id)) action = el('span', { class: 'chip', text: 'With you' });
+      else if (requested.has(book.id)) action = el('span', { class: 'chip amber', text: 'Waiting for librarian' });
+      else if (available <= 0 || book.active === false) action = el('span', { class: 'chip grey', text: 'Not available' });
+      else action = el('button', { class: 'btn small', type: 'button', onclick: () => issueBook(book) }, 'Request');
+
+      return [
+        el('strong', { text: book.title || 'Untitled book' }),
+        book.branch || book.department || '—',
+        book.author || '—',
+        available + ' free, ' + issued + ' issued of ' + total,
+        action
+      ];
+    });
+
+    return el('div', { class: 'stack' },
+      notice,
+      el('div', { class: 'stats' },
+        stat('On loan', fmtNumber(onLoan.length), null, true),
+        stat('Waiting', fmtNumber(waiting.length)),
+        stat('Overdue', fmtNumber(onLoan.filter(issue => isOverdue(issue, today)).length))
+      ),
+      el('div', { class: 'stack-tight' },
+        el('p', { class: 'section-note', text: 'Your books' }),
+        loans.length
+          ? table(['Book', 'Issued', 'Due', 'Status', 'Action'], loanRows)
+          : emptyState('You have no books on loan and no open request right now.')
+      ),
+      el('div', { class: 'stack-tight' },
+        el('p', { class: 'section-note', text: 'Catalogue (' + books.length + ')' }),
+        books.length
+          ? table(['Book', 'Branch', 'Author', 'Copies', 'Action'], bookRows)
+          : emptyState('No books have been added to the library yet.')
+      ),
+      el('p', { class: 'section-note', text: 'Request sends the book to the librarian. After the librarian accepts, Read opens a temporary link for one loan and download is turned off. The loan lasts ' + LOAN_DAYS + ' days. After the due date the link stops working, so return the book to the library on time.' })
+    );
+  }
+
+  async function renderAttendance() {
+    const summary = await api('/api/attendance/me');
+    const percentage = Number(summary.percentage) || 0;
+    const bar = el('div', { class: 'meter' }, el('span', { style: 'width:' + Math.max(0, Math.min(100, percentage)) + '%' }));
+    const status = percentage >= 75 ? 'chip' : 'chip amber';
+    const statusText = percentage >= 75 ? 'On track' : 'Below 75%';
+
+    return el('div', { class: 'stack' },
+      el('div', { class: 'stats' },
+        stat('Overall', fmtPercent(summary.percentage), null, true),
+        stat('Present', fmtNumber(summary.present)),
+        stat('Late', fmtNumber(summary.late)),
+        stat('Absent', fmtNumber(summary.absent)),
+        stat('Classes', fmtNumber(summary.total))
+      ),
+      el('div', { class: 'card' },
+        el('div', { class: 'card-head' },
+          el('h2', { text: 'Semester attendance' }),
+          el('span', { class: status, text: statusText })
+        ),
+        bar,
+        el('p', { class: 'meta', text: fmtNumber(summary.present) + ' present, ' + fmtNumber(summary.late) + ' late and ' + fmtNumber(summary.absent) + ' absent out of ' + fmtNumber(summary.total) + ' recorded classes.' }),
+        el('p', { class: 'section-note', text: 'Detailed class-by-class records are maintained by your faculty. This summary is read-only.' })
+      )
+    );
+  }
+
+  async function renderFaculty() {
+    const faculty = await api('/api/faculty');
+    if (!faculty.length) return emptyState('No faculty records are available.');
+
+    const rows = faculty.map(person => [
+      person.empId || '—',
+      el('strong', { text: person.fullName || '—' }),
+      person.department || '—',
+      person.designation || '—'
+    ]);
+
+    return el('div', { class: 'stack' },
+      el('p', { class: 'section-note', text: 'Teaching staff on record (' + faculty.length + ').' }),
+      table(['Employee ID', 'Name', 'Department', 'Designation'], rows)
+    );
+  }
+
+  async function renderReport() {
+    const report = await api('/api/students/me/report');
+    const courses = report.courses || [];
+    const attendance = report.attendance || {};
+
+    const courseRows = courses.map(course => [
+      el('strong', { text: course.courseCode || '—' }),
+      course.courseName || '—',
+      course.credits ?? '—',
+      course.assessments ?? 0,
+      course.averagePercentage === null || course.averagePercentage === undefined
+        ? '—'
+        : fmtPercent(course.averagePercentage),
+      el('span', { class: gradeClass(course.grade), text: course.grade || '—' })
+    ]);
+
+    const header = el('div', { class: 'card' });
+    const pdfButton = el('button', {
+      class: 'btn outline',
+      type: 'button',
+      onclick: () => downloadReport(header)
+    }, 'Download PDF');
+    header.append(
+      el('div', { class: 'card-head' },
+        el('div', null,
+          el('h2', { text: report.fullName || 'My report' }),
+          el('p', { class: 'meta', text: [report.rollNo, report.department, report.semester ? 'Semester ' + report.semester : null].filter(Boolean).join('  ·  ') })
+        ),
+        pdfButton
+      )
+    );
+
+    return el('div', { class: 'stack' },
+      header,
+      el('div', { class: 'stats' },
+        stat('Overall', fmtPercent(report.overallPercentage), null, true),
+        stat('Grade', report.overallGrade || '—'),
+        stat('Attendance', fmtPercent(attendance.percentage)),
+        stat('Assessments', fmtNumber(courses.reduce((total, c) => total + (Number(c.assessments) || 0), 0)))
+      ),
+      courses.length
+        ? table(['Code', 'Course', 'Credits', 'Assessments', 'Average', 'Grade'], courseRows)
+        : emptyState('No graded assessments have been recorded for this semester yet.'),
+      el('p', { class: 'section-note', text: 'Marks are recorded by faculty. This report is read-only.' })
+    );
+  }
+
+  async function renderEvents() {
+    // Every event, so a new event is visible to every student at once
+    const events = await api('/api/events/all');
+    if (!events.length) return emptyState('No campus events have been scheduled.');
+
+    const now = Date.now();
+    const sorted = events.slice().sort((a, b) => new Date(a.startTime) - new Date(b.startTime));
+    const upcoming = sorted.filter(event => new Date(event.endTime || event.startTime).getTime() >= now);
+    const past = sorted.filter(event => new Date(event.endTime || event.startTime).getTime() < now).reverse();
+
+    function eventCard(event, isPast) {
+      const when = fmtDateTime(event.startTime) + (event.endTime ? '  →  ' + fmtDateTime(event.endTime) : '');
+      return el('article', { class: 'card' },
+        el('div', { class: 'card-head' },
+          el('h2', { text: event.title || 'Untitled event' }),
+          el('span', { class: isPast ? 'chip grey' : 'chip amber', text: isPast ? 'Past' : (event.category || 'Event') })
+        ),
+        event.description ? el('p', { class: 'body-text', text: event.description }) : null,
+        el('p', { class: 'meta', text: [when, event.venue ? 'Venue: ' + event.venue : 'Venue to be announced'].join('  ·  ') })
+      );
+    }
+
+    return el('div', { class: 'stack' },
+      upcoming.length
+        ? el('div', { class: 'stack-tight' },
+            el('p', { class: 'section-note', text: 'Upcoming (' + upcoming.length + ')' }),
+            ...upcoming.map(event => eventCard(event, false))
+          )
+        : el('p', { class: 'section-note', text: 'No upcoming events.' }),
+      past.length
+        ? el('div', { class: 'stack-tight' },
+            el('p', { class: 'section-note', text: 'Past (' + past.length + ')' }),
+            ...past.map(event => eventCard(event, true))
+          )
+        : null
+    );
+  }
+
+  // The hostel room and bed the office allotted to this student
+  async function renderHostel() {
+    const room = await api('/api/hostels/me');
+    if (!room || !room.allocated) {
+      return emptyState('No hostel space is allotted to you yet. Please contact the hostel office.');
+    }
+
+    const warden = room.wardenName
+      ? room.wardenName + (room.wardenPhone ? '  ·  ' + room.wardenPhone : '')
+      : 'Warden contact is not set.';
+
+    return el('div', { class: 'stack' },
+      el('div', { class: 'stats' },
+        stat('Hostel', room.hostelName || '—'),
+        stat('Room', room.roomNumber || '—', room.floor !== null ? 'Floor ' + room.floor : null),
+        stat('Bed', room.bedNumber ?? '—')
+      ),
+      el('article', { class: 'card' },
+        el('div', { class: 'card-head' },
+          el('h2', { text: 'Warden' }),
+          el('span', { class: 'chip', text: room.type || 'Hostel' })
+        ),
+        el('p', { class: 'body-text', text: warden }),
+        el('p', { class: 'meta', text: 'This space is recorded by the hostel office.' })
+      )
+    );
+  }
+
+  // The bus route and the seat the office gave to this student
+  async function renderTransport() {
+    const [mine, routes] = await Promise.all([
+      api('/api/transport/me'),
+      api('/api/transport/routes')
+    ]);
+
+    const stopList = String(mine.stops || '')
+      .split(',')
+      .map(stop => stop.trim())
+      .filter(Boolean);
+
+    const routeRows = routes.map(route => [
+      el('strong', { text: route.name }),
+      route.vehicleName || '—',
+      [route.startPoint, route.endPoint].filter(Boolean).join('  →  ') || '—',
+      route.departureTime || '—',
+      route.returnTime || '—',
+      rupees(route.fee)
+    ]);
+
+    const seat = mine.allotted
+      ? el('div', { class: 'stack' },
+          el('div', { class: 'stats' },
+            stat('Route', mine.routeName || '—', null, true),
+            stat('My stop', mine.stopName || '—'),
+            stat('Bus', mine.vehicleName || '—'),
+            stat('Fee', rupees(mine.fee))
+          ),
+          el('article', { class: 'card' },
+            el('div', { class: 'card-head' },
+              el('h2', { text: mine.vehicleName || 'College bus' }),
+              el('span', { class: 'chip', text: mine.registrationNo || 'Bus' })
+            ),
+            el('p', { class: 'meta', text: [
+              mine.departureTime ? 'Leaves ' + (mine.startPoint || 'the start point') + ' at ' + mine.departureTime : null,
+              mine.returnTime ? 'Returns from campus at ' + mine.returnTime : null
+            ].filter(Boolean).join('  ·  ') || 'The times are not set yet.' }),
+            el('p', { class: 'body-text', text: mine.driverName
+              ? 'Driver: ' + mine.driverName + (mine.driverPhone ? '  ·  ' + mine.driverPhone : '')
+              : 'Driver contact is not set.' }),
+            stopList.length
+              ? el('p', { class: 'meta', text: 'Stops: ' + stopList.join('  →  ') })
+              : null
+          ),
+          el('p', { class: 'section-note', text: 'This seat is recorded by the transport office. Talk to the office to change your route or stop.' })
+        )
+      : emptyState('No bus seat is given to you yet. Please contact the transport office.');
+
+    return el('div', { class: 'stack' },
+      seat,
+      el('div', { class: 'stack-tight' },
+        el('p', { class: 'section-note', text: 'College bus routes (' + routes.length + ')' }),
+        routes.length
+          ? table(['Route', 'Bus', 'From → To', 'Leaves', 'Returns', 'Fee'], routeRows)
+          : emptyState('No bus routes are listed right now.')
+      )
+    );
+  }
+
+  // Feedback and star rating about the institution
+  const FEEDBACK_CATEGORIES = {
+    TEACHING: 'Teaching',
+    FACILITIES: 'Facilities',
+    HOSTEL: 'Hostel',
+    TRANSPORT: 'Transport',
+    CANTEEN: 'Canteen',
+    LIBRARY: 'Library',
+    OTHER: 'Other'
+  };
+  const FEEDBACK_STARS = { 5: 'Excellent', 4: 'Good', 3: 'Average', 2: 'Poor', 1: 'Very poor' };
+  let feedbackMessage = null;
+
+  function starText(rating) {
+    const value = Math.max(0, Math.min(5, Number(rating) || 0));
+    return '★'.repeat(value) + '☆'.repeat(5 - value);
+  }
+
+  async function submitFeedback(rating, category, comment) {
+    try {
+      await send('/api/feedback', 'POST', { rating, category, comment });
+      feedbackMessage = { tone: 'ok', text: 'Thank you. Your feedback is saved.' };
+    } catch (error) {
+      if (error.message === 'Session expired') return;
+      feedbackMessage = { tone: 'error', text: error.message };
+    }
+    await openSection('feedback');
+  }
+
+  async function deleteMyFeedback(item) {
+    if (!confirm('Delete this feedback?')) return;
+    try {
+      await send('/api/feedback/' + item.id, 'DELETE');
+      feedbackMessage = { tone: 'ok', text: 'Your feedback is deleted.' };
+    } catch (error) {
+      if (error.message === 'Session expired') return;
+      feedbackMessage = { tone: 'error', text: error.message };
+    }
+    await openSection('feedback');
+  }
+
+  async function renderFeedback() {
+    const mine = await api('/api/feedback/me');
+    const average = mine.length
+      ? mine.reduce((total, item) => total + (Number(item.rating) || 0), 0) / mine.length
+      : null;
+
+    const message = feedbackMessage
+      ? el('p', { class: feedbackMessage.tone === 'error' ? 'error' : 'notice', text: feedbackMessage.text })
+      : null;
+
+    const rating = el('select', { id: 'feedbackRating' },
+      ...[5, 4, 3, 2, 1].map(value =>
+        el('option', { value: String(value) }, value + ' stars – ' + FEEDBACK_STARS[value])
+      )
+    );
+    const category = el('select', { id: 'feedbackCategory' },
+      ...Object.entries(FEEDBACK_CATEGORIES).map(([value, label]) => el('option', { value }, label))
+    );
+    const comment = el('textarea', {
+      id: 'feedbackComment',
+      maxlength: '1000',
+      rows: '4',
+      placeholder: 'What should the institution keep, change or improve?'
+    });
+
+    const rows = mine.map(item => [
+      el('span', { class: 'chip amber', text: starText(item.rating) }),
+      FEEDBACK_CATEGORIES[item.category] || 'Other',
+      item.comment || '—',
+      fmtDateTime(item.createdAt),
+      el('button', {
+        class: 'btn outline small',
+        type: 'button',
+        onclick: () => deleteMyFeedback(item)
+      }, 'Delete')
+    ]);
+
+    return el('div', { class: 'stack' },
+      message,
+      el('div', { class: 'stats' },
+        stat('My feedback', fmtNumber(mine.length), null, true),
+        stat('My average rating', average === null ? '—' : average.toFixed(1) + ' / 5')
+      ),
+      el('article', { class: 'card' },
+        el('div', { class: 'card-head' },
+          el('h2', { text: 'Rate the institution' }),
+          el('span', { class: 'chip', text: 'Student only' })
+        ),
+        el('div', { class: 'field' },
+          el('label', { for: 'feedbackRating', text: 'Rating' }),
+          rating
+        ),
+        el('div', { class: 'field' },
+          el('label', { for: 'feedbackCategory', text: 'Topic' }),
+          category
+        ),
+        el('div', { class: 'field' },
+          el('label', { for: 'feedbackComment', text: 'Your message' }),
+          comment
+        ),
+        el('div', { class: 'row-actions', style: 'margin-top:14px' },
+          el('button', {
+            class: 'btn small',
+            type: 'button',
+            onclick: () => submitFeedback(Number(rating.value), category.value, comment.value.trim())
+          }, 'Send feedback')
+        ),
+        el('p', { class: 'meta', text: 'Only a student can send feedback and stars. Your name is shown with the entry.' })
+      ),
+      el('div', { class: 'stack-tight' },
+        el('p', { class: 'section-note', text: 'My feedback (' + mine.length + ')' }),
+        mine.length
+          ? table(['Rating', 'Topic', 'Message', 'Sent', 'Action'], rows)
+          : emptyState('You have not sent feedback yet. Your rating helps the institution improve.')
+      )
+    );
+  }
+
+  // One row per subject. A theory subject shows CA1, CA2, CA3 and WCA; a lab subject shows PCA1 and PCA2; a both subject shows all six.
+  const THEORY_PARTS = ['CA1', 'CA2', 'CA3', 'WCA'];
+  const LAB_PARTS = ['PCA1', 'PCA2'];
+
+  function partKey(assessment) {
+    return String(assessment || '').toUpperCase().replace(/[\s-]/g, '');
+  }
+
+  async function renderMarks() {
+    const [marks, subjects, courses] = await Promise.all([
+      api('/api/marks/me'),
+      api('/api/enrollments/me').catch(() => []),
+      api('/api/courses').catch(() => [])
+    ]);
+
+    const subjectById = new Map(subjects.map(subject => [subject.courseId, subject]));
+    const courseById = new Map(courses.map(course => [course.id, course]));
+    const marksByCourse = new Map();
+    marks.forEach(mark => {
+      if (!marksByCourse.has(mark.courseId)) marksByCourse.set(mark.courseId, []);
+      marksByCourse.get(mark.courseId).push(mark);
+    });
+
+    const courseIds = [...new Set([...subjectById.keys(), ...marksByCourse.keys()])];
+    const subjectsRows = courseIds
+      .map(courseId => {
+        const subject = subjectById.get(courseId);
+        const course = courseById.get(courseId);
+        const flags = subject || course || { theory: true, lab: false };
+        const byPart = new Map();
+        (marksByCourse.get(courseId) || []).forEach(mark => byPart.set(partKey(mark.assessmentType), mark));
+        return {
+          courseId,
+          code: (subject && subject.courseCode) || (course && course.code) || '#' + courseId,
+          name: (subject && subject.courseName) || (course && course.name) || '',
+          theory: subjectTheory(flags),
+          lab: Boolean(flags.lab),
+          byPart
+        };
+      })
+      .sort((a, b) => String(a.code).localeCompare(String(b.code)));
+
+    if (!subjectsRows.length) return emptyState('No marks have been recorded for you yet.');
+
+    const percentages = [];
+
+    function partCells(row, parts) {
+      let score = 0;
+      let max = 0;
+      const cells = parts.map(part => {
+        const mark = row.byPart.get(part);
+        if (!mark) return '—';
+        const partScore = Number(mark.score) || 0;
+        const partMax = Number(mark.maxScore) || 0;
+        score += partScore;
+        max += partMax;
+        return el('span', { text: fmtNumber(partScore, 1) + ' / ' + fmtNumber(partMax, 1) });
+      });
+      const percentage = max > 0 ? (score / max) * 100 : null;
+      if (percentage !== null) percentages.push(percentage);
+      return cells.concat([
+        max > 0 ? fmtNumber(score, 1) + ' / ' + fmtNumber(max, 1) : '—',
+        percentage === null ? '—' : fmtPercent(percentage)
+      ]);
+    }
+
+    function subjectRows(rows, parts) {
+      return rows.map(row => [
+        el('strong', { text: row.code }),
+        row.name || '—',
+        ...partCells(row, parts)
+      ]);
+    }
+
+    // One table for each subject type that the student has.
+    const groups = [
+      { label: 'Theory subjects', rows: subjectsRows.filter(row => row.theory && !row.lab), parts: THEORY_PARTS },
+      { label: 'Lab subjects', rows: subjectsRows.filter(row => !row.theory && row.lab), parts: LAB_PARTS },
+      { label: 'Theory + Lab subjects', rows: subjectsRows.filter(row => row.theory && row.lab), parts: THEORY_PARTS.concat(LAB_PARTS) }
+    ].filter(group => group.rows.length);
+
+    const tables = groups.map(group => ({
+      label: group.label,
+      count: group.rows.length,
+      node: table(['Code', 'Subject', ...group.parts, 'Total', 'Percent'], subjectRows(group.rows, group.parts))
+    }));
+
+    const average = percentages.length
+      ? percentages.reduce((total, value) => total + value, 0) / percentages.length
+      : null;
+
+    const showHeadings = tables.length > 1;
+
+    return el('div', { class: 'stack' },
+      el('div', { class: 'stats' },
+        stat('Subjects', fmtNumber(subjectsRows.length)),
+        stat('Marks recorded', fmtNumber(marks.length)),
+        stat('Average', average === null ? '—' : fmtPercent(average), null, true)
+      ),
+      ...tables.map(entry => el('div', { class: 'stack-tight' },
+        showHeadings ? el('p', { class: 'section-note', text: entry.label + ' (' + entry.count + ')' }) : null,
+        entry.node
+      )),
+      el('p', { class: 'section-note', text: 'Each theory part is out of 25 and each lab part is out of 50. A subject with both types shows all six parts. A dash means the faculty has not recorded that part yet. Total and Percent use the parts recorded so far. Marks cannot be changed from this page.' })
+    );
+  }
+
+  async function downloadReport(mount) {
+    try {
+      const token = localStorage.getItem(TOKEN_KEY);
+      const res = await fetch(API_BASE + '/api/students/me/report/pdf', {
+        headers: token ? { Authorization: 'Bearer ' + token } : {}
+      });
+      if (!res.ok) throw new Error('PDF unavailable');
+      const blob = await res.blob();
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = 'semester-report.pdf';
+      document.body.append(link);
+      link.click();
+      link.remove();
+      URL.revokeObjectURL(url);
+    } catch {
+      if (!mount) {
+        showPanelError('The PDF report could not be generated right now.');
+        return;
+      }
+      const existing = mount.querySelector('.inline-error');
+      if (existing) existing.remove();
+      mount.append(el('p', {
+        class: 'error inline-error',
+        style: 'margin-top:14px',
+        text: 'The PDF report could not be generated right now.'
+      }));
+    }
+  }
+
+  /* ---------------- Canteen: the menu and the student's orders ---------------- */
+  const CANTEEN_CATEGORIES = { BREAKFAST: 'Breakfast', LUNCH: 'Lunch', SNACKS: 'Snacks', BEVERAGE: 'Beverage' };
+  const CANTEEN_STATUS = { PLACED: 'Placed', READY: 'Ready', SERVED: 'Served', CANCELLED: 'Cancelled' };
+  let canteenMessage = null;
+
+  function rupees(value) {
+    const amount = Number(value);
+    if (!Number.isFinite(amount)) return '—';
+    return '₹' + amount.toFixed(2);
+  }
+
+  async function orderItem(item, quantity) {
+    try {
+      await send('/api/canteen/orders', 'POST', { itemId: item.id, quantity });
+      canteenMessage = {
+        tone: 'ok',
+        text: 'Order placed: ' + quantity + ' × ' + item.name + '. Pay at the counter.'
+      };
+    } catch (error) {
+      if (error.message === 'Session expired') return;
+      canteenMessage = { tone: 'error', text: error.message };
+    }
+    await openSection('canteen');
+  }
+
+  async function cancelCanteenOrder(order) {
+    try {
+      await send('/api/canteen/orders/' + order.id + '/cancel', 'POST');
+      canteenMessage = { tone: 'ok', text: 'Your order for ' + order.itemName + ' is cancelled.' };
+    } catch (error) {
+      if (error.message === 'Session expired') return;
+      canteenMessage = { tone: 'error', text: error.message };
+    }
+    await openSection('canteen');
+  }
+
+  function canteenMenuCard(item) {
+    const quantity = el('input', {
+      type: 'number',
+      min: '1',
+      max: '20',
+      value: '1',
+      'aria-label': 'Quantity of ' + item.name
+    });
+    quantity.style.width = '64px';
+    quantity.style.padding = '7px 8px';
+    quantity.style.border = '1px solid #dcd7cd';
+    quantity.style.borderRadius = '9px';
+    quantity.style.fontSize = '13px';
+
+    return el('article', { class: 'card' },
+      el('div', { class: 'card-head' },
+        el('h2', { text: item.name }),
+        el('span', { class: 'chip', text: CANTEEN_CATEGORIES[item.category] || 'Snacks' })
+      ),
+      el('p', { class: 'meta', text: rupees(item.price) + ' each' }),
+      el('div', { class: 'row-actions', style: 'margin-top:12px' },
+        quantity,
+        el('button', {
+          class: 'btn small',
+          type: 'button',
+          onclick: () => orderItem(item, Math.max(1, Math.min(20, Number(quantity.value) || 1)))
+        }, 'Order')
+      )
+    );
+  }
+
+  async function renderCanteen() {
+    const [menu, orders] = await Promise.all([
+      api('/api/canteen/menu'),
+      api('/api/canteen/orders/me')
+    ]);
+
+    const availableItems = menu.filter(item => item.available);
+    const openOrders = orders.filter(order => order.status === 'PLACED' || order.status === 'READY');
+    const spent = orders
+      .filter(order => order.status !== 'CANCELLED')
+      .reduce((total, order) => total + (Number(order.total) || 0), 0);
+
+    const message = canteenMessage
+      ? el('p', { class: canteenMessage.tone === 'error' ? 'error' : 'notice', text: canteenMessage.text })
+      : null;
+
+    const orderRows = orders.map(order => [
+      el('strong', { text: order.itemName }),
+      order.quantity,
+      rupees(order.total),
+      el('span', {
+        class: order.status === 'SERVED' ? 'chip' : order.status === 'CANCELLED' ? 'chip grey' : 'chip amber',
+        text: CANTEEN_STATUS[order.status] || order.status
+      }),
+      fmtDateTime(order.orderedAt),
+      order.status === 'PLACED' || order.status === 'READY'
+        ? el('button', { class: 'btn outline small', type: 'button', onclick: () => cancelCanteenOrder(order) }, 'Cancel')
+        : '—'
+    ]);
+
+    return el('div', { class: 'stack' },
+      message,
+      el('div', { class: 'stats' },
+        stat('Available items', fmtNumber(availableItems.length), null, true),
+        stat('Open orders', fmtNumber(openOrders.length)),
+        stat('Total spent', rupees(spent))
+      ),
+      el('div', { class: 'stack-tight' },
+        el('p', { class: 'section-note', text: 'My orders' }),
+        orders.length
+          ? table(['Item', 'Qty', 'Total', 'Status', 'Ordered', 'Action'], orderRows)
+          : emptyState('You have not ordered anything from the canteen yet.')
+      ),
+      el('div', { class: 'stack-tight' },
+        el('p', { class: 'section-note', text: 'Menu (' + availableItems.length + ')' }),
+        availableItems.length
+          ? el('div', { class: 'stats' }, ...availableItems.map(canteenMenuCard))
+          : emptyState('The canteen has no items available right now.')
+      ),
+      el('p', { class: 'section-note', text: 'Choose the quantity and press Order. Pay at the counter and collect the food when the order is Ready. You can cancel an order until it is served.' })
+    );
+  }
+
+  /* ---------------- Campus navigation (student only) ---------------- */
+  async function renderNavigation() {
+    const view = await api('/api/navigation/places');
+    const places = view.places || [];
+    if (!places.length) return emptyState('No place is on the campus map yet.');
+
+    const walkways = view.walkways || [];
+    const byId = new Map(places.map(place => [place.id, place]));
+    const SCALE = 6;
+    const px = place => place.x * SCALE;
+    const py = place => place.y * SCALE;
+
+    const fromSelect = el('select', { id: 'navFrom' }, ...places.map(place =>
+      el('option', { value: place.id, text: place.name })
+    ));
+    const toSelect = el('select', { id: 'navTo' }, ...places.map(place =>
+      el('option', { value: place.id, text: place.name })
+    ));
+    fromSelect.value = byId.has('main-gate') ? 'main-gate' : places[0].id;
+    if (byId.has('my-classroom')) toSelect.value = 'my-classroom';
+    else if (byId.has('central-library')) toSelect.value = 'central-library';
+    else toSelect.value = places[Math.min(1, places.length - 1)].id;
+
+    const mapBox = el('div', { class: 'campus-map' });
+    const routeBox = el('div', { class: 'nav-route' });
+
+    const searchInput = el('input', {
+      type: 'search', id: 'navSearch', autocomplete: 'off',
+      placeholder: 'Search by name, type or description - for example library, hostel or canteen'
+    });
+    const searchResults = el('div', { class: 'stack-tight' });
+    let searchRequestId = 0;
+    let searchTimer = null;
+
+    function routeHere(place) {
+      if (fromSelect.value === place.id && toSelect.value !== place.id) {
+        fromSelect.value = toSelect.value;
+      }
+      toSelect.value = place.id;
+      loadRoute();
+      mapBox.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    }
+
+    async function runSearch() {
+      const id = ++searchRequestId;
+      const query = searchInput.value.trim();
+      if (!query) {
+        searchResults.replaceChildren();
+        drawMap(null);
+        return;
+      }
+      try {
+        const found = await api('/api/navigation/search?q=' + encodeURIComponent(query));
+        if (id !== searchRequestId) return;
+        if (!found.length) {
+          searchResults.replaceChildren(el('p', { class: 'empty', text: 'No place on the campus map matches "' + query + '".' }));
+          return;
+        }
+        searchResults.replaceChildren(
+          el('p', { class: 'section-note', text: found.length + ' place' + (found.length === 1 ? '' : 's') + ' found' }),
+          ...found.map(place => el('article', { class: 'card' },
+            el('div', { class: 'card-head' },
+              el('h2', { text: place.name }),
+              el('span', { class: 'chip grey', text: place.category })
+            ),
+            el('p', { class: 'body-text', text: place.description || 'No details provided.' }),
+            el('div', { class: 'row-actions' },
+              el('button', {
+                class: 'btn small',
+                type: 'button',
+                onclick: () => routeHere(place)
+              }, 'Show route')
+            )
+          ))
+        );
+      } catch (error) {
+        if (error.message === 'Session expired' || id !== searchRequestId) return;
+        searchResults.replaceChildren(el('p', { class: 'error', text: error.message }));
+      }
+    }
+
+    searchInput.addEventListener('input', () => {
+      clearTimeout(searchTimer);
+      searchTimer = setTimeout(runSearch, 220);
+    });
+
+    function drawMap(route) {
+      const onRoute = new Set(route ? route.path.map(place => place.id) : []);
+      const roads = walkways.map(walkway => {
+        const a = byId.get(walkway.from);
+        const b = byId.get(walkway.to);
+        if (!a || !b) return null;
+        return svgEl('line', { x1: px(a), y1: py(a), x2: px(b), y2: py(b), class: 'map-road' });
+      });
+      const routeLine = route && route.path.length > 1
+        ? svgEl('polyline', {
+            points: route.path.map(place => px(place) + ',' + py(place)).join(' '),
+            class: 'map-route'
+          })
+        : null;
+      const markers = places.map(place => {
+        const choose = () => { toSelect.value = place.id; loadRoute(); };
+        return svgEl('g', {
+          class: onRoute.has(place.id) ? 'map-place on-route' : 'map-place',
+          role: 'button',
+          tabindex: '0',
+          onclick: choose,
+          onkeydown: event => {
+            if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); choose(); }
+          }
+        },
+          svgEl('title', { text: place.name + ' — ' + place.category + '. Press to set as your destination.' }),
+          svgEl('circle', {
+            cx: px(place), cy: py(place), r: onRoute.has(place.id) ? 12 : 9, class: 'map-dot'
+          }),
+          svgEl('text', {
+            x: px(place), y: py(place) + 25, 'text-anchor': 'middle', class: 'map-label', text: place.name
+          })
+        );
+      });
+
+      mapBox.replaceChildren(svgEl('svg', {
+        viewBox: '0 0 600 600', role: 'img', 'aria-label': 'Map of the campus with walking paths'
+      },
+        svgEl('rect', { x: 0, y: 0, width: 600, height: 600, rx: 18, class: 'map-ground' }),
+        ...roads,
+        routeLine,
+        ...markers
+      ));
+    }
+
+    function drawRoute(route) {
+      routeBox.replaceChildren(
+        el('p', { class: 'meta', style: 'margin-top:4px', text: route.from.name + '  →  ' + route.to.name }),
+        el('div', { class: 'stats', style: 'margin-top:12px' },
+          stat('Distance', fmtNumber(route.distanceMetres) + ' m', null, true),
+          stat('Walk time', fmtNumber(route.minutes) + ' min')
+        ),
+        el('ol', { class: 'nav-steps' }, ...route.steps.map(step => el('li', { text: step })))
+      );
+    }
+
+    let requestId = 0;
+    async function loadRoute() {
+      const id = ++requestId;
+      const params = new URLSearchParams({ from: fromSelect.value, to: toSelect.value });
+      routeBox.replaceChildren(el('p', { class: 'loading', text: 'Finding the walking route…' }));
+      try {
+        const route = await api('/api/navigation/route?' + params.toString());
+        if (id !== requestId) return;
+        drawMap(route);
+        drawRoute(route);
+      } catch (error) {
+        if (error.message === 'Session expired' || id !== requestId) return;
+        drawMap(null);
+        routeBox.replaceChildren(el('p', { class: 'error', text: error.message }));
+      }
+    }
+
+    const swapButton = el('button', {
+      class: 'btn outline',
+      type: 'button',
+      onclick: () => {
+        const start = fromSelect.value;
+        fromSelect.value = toSelect.value;
+        toSelect.value = start;
+        loadRoute();
+      }
+    }, 'Swap');
+
+    const placeRows = places.map(place => [
+      el('strong', { text: place.name }),
+      el('span', { class: 'chip grey', text: place.category }),
+      place.description || '—',
+      el('button', {
+        class: 'btn outline small',
+        type: 'button',
+        onclick: () => routeHere(place)
+      }, 'Route here')
+    ]);
+
+    loadRoute();
+
+    return el('div', { class: 'stack' },
+      el('article', { class: 'card' },
+        el('div', { class: 'card-head' },
+          el('h2', { text: 'Search the campus' }),
+          el('span', { class: 'chip', text: 'Search' })
+        ),
+        el('p', { class: 'section-note', text: 'Search a place by name, type or description, then show the walking route to it.' }),
+        el('div', { class: 'field', style: 'margin-top:12px' },
+          el('label', { for: 'navSearch', text: 'Search a place on campus' }),
+          searchInput
+        ),
+        searchResults
+      ),
+      el('article', { class: 'card' },
+        el('div', { class: 'card-head' },
+          el('h2', { text: 'Find your way on campus' }),
+          el('span', { class: 'chip', text: 'Walking' })
+        ),
+        el('p', { class: 'section-note', text: 'Choose where you are and where you want to go. The map draws the shortest walking path.' }),
+        el('div', { class: 'nav-controls', style: 'margin-top:14px' },
+          el('div', { class: 'field' },
+            el('label', { for: 'navFrom', text: 'From' }),
+            fromSelect
+          ),
+          el('div', { class: 'field' },
+            el('label', { for: 'navTo', text: 'To' }),
+            toSelect
+          ),
+          el('div', { class: 'row-actions' },
+            el('button', { class: 'btn', type: 'button', onclick: () => loadRoute() }, 'Show route'),
+            swapButton
+          )
+        )
+      ),
+      el('div', { class: 'nav-layout' },
+        mapBox,
+        el('article', { class: 'card' },
+          el('div', { class: 'card-head' },
+            el('h2', { text: 'Walking directions' }),
+            el('span', { class: 'chip amber', text: 'On foot' })
+          ),
+          routeBox
+        )
+      ),
+      el('div', { class: 'stack-tight' },
+        el('p', { class: 'section-note', text: 'All places on campus (' + places.length + ')' }),
+        table(['Place', 'Type', 'What is here', ''], placeRows)
+      ),
+      el('p', { class: 'section-note', text: 'Press a place on the map or Route here to set your destination. Your allotted classroom and lab appear as Your classroom and Your lab. Ask the administration office if your room is not on the map.' })
+    );
+  }
+
+  /* ---------------- Campus search ---------------- */
+  async function renderCampusSearch() {
+    const input = el('input', {
+      type: 'search', id: 'campusSearchInput', autocomplete: 'off',
+      placeholder: 'Search places, courses, notices, events, faculty, books or the canteen menu'
+    });
+    const results = el('div', { class: 'stack-tight' });
+    let requestId = 0;
+    let timer = null;
+
+    function sectionLabel(id) {
+      const section = SECTIONS.find(item => item.id === id);
+      return section ? section.label : id;
+    }
+
+    async function run() {
+      const id = ++requestId;
+      const query = input.value.trim();
+      if (!query) {
+        results.replaceChildren(el('p', { class: 'empty', text: 'Type a word to search the campus.' }));
+        return;
+      }
+      results.replaceChildren(el('p', { class: 'loading', text: 'Searching the campus…' }));
+      try {
+        const found = await api('/api/search?q=' + encodeURIComponent(query));
+        if (id !== requestId) return;
+        if (!found.length) {
+          results.replaceChildren(el('p', { class: 'empty', text: 'Nothing on campus matches "' + query + '".' }));
+          return;
+        }
+        results.replaceChildren(
+          el('p', { class: 'section-note', text: found.length + ' result' + (found.length === 1 ? '' : 's') + ' found' }),
+          ...found.map(item => el('article', { class: 'card' },
+            el('div', { class: 'card-head' },
+              el('h2', { text: item.title }),
+              el('span', { class: 'chip grey', text: item.type })
+            ),
+            item.description ? el('p', { class: 'body-text', text: item.description }) : null,
+            el('div', { class: 'row-actions' },
+              el('button', {
+                class: 'btn outline small',
+                type: 'button',
+                onclick: () => openSection(item.section)
+              }, 'Open ' + sectionLabel(item.section))
+            )
+          ))
+        );
+      } catch (error) {
+        if (error.message === 'Session expired' || id !== requestId) return;
+        results.replaceChildren(el('p', { class: 'error', text: error.message }));
+      }
+    }
+
+    input.addEventListener('input', () => {
+      clearTimeout(timer);
+      timer = setTimeout(run, 220);
+    });
+
+    results.replaceChildren(el('p', { class: 'empty', text: 'Type a word to search the campus.' }));
+
+    return el('div', { class: 'stack' },
+      el('article', { class: 'card' },
+        el('div', { class: 'card-head' },
+          el('h2', { text: 'Search the campus' }),
+          el('span', { class: 'chip', text: 'Search' })
+        ),
+        el('p', { class: 'section-note', text: 'Find places on the map, courses, notices, events, faculty, library books and canteen items in one place.' }),
+        el('div', { class: 'field', style: 'margin-top:12px' },
+          el('label', { for: 'campusSearchInput', text: 'What are you looking for?' }),
+          input
+        ),
+        results
+      )
+    );
+  }
+
+  /* ---------------- Navigation ---------------- */
+  const SECTIONS = [
+    { id: 'search', label: 'Campus search', title: 'Campus search', render: renderCampusSearch },
+    { id: 'notices', label: 'Notices', title: 'Notices', render: renderNotices },
+    { id: 'subjects', label: 'My subjects', title: 'My subjects', render: renderMySubjects },
+    { id: 'assignments', label: 'Assignments', title: 'Assignments', render: renderAssignments },
+    { id: 'exams', label: 'Exams', title: 'Exam timetable', render: renderExams },
+    { id: 'classroom', label: 'My classroom', title: 'My classroom and lab', render: renderMyClass },
+    { id: 'navigation', label: 'Campus navigation', title: 'Campus navigation', render: renderNavigation },
+    { id: 'profile', label: 'My profile', title: 'My profile', render: renderProfile },
+    { id: 'courses', label: 'Courses', title: 'Courses', render: renderCourses },
+    { id: 'library', label: 'Library', title: 'Library', render: renderLibrary },
+    { id: 'attendance', label: 'Attendance', title: 'My attendance', render: renderAttendance },
+    { id: 'faculty', label: 'Faculty', title: 'Faculty', render: renderFaculty },
+    { id: 'reports', label: 'My report', title: 'Semester report', render: renderReport },
+    { id: 'events', label: 'Events', title: 'Campus events', render: renderEvents },
+    { id: 'hostel', label: 'My hostel', title: 'My hostel', render: renderHostel },
+    { id: 'canteen', label: 'Canteen', title: 'Canteen', render: renderCanteen },
+    { id: 'transport', label: 'Transport', title: 'Bus transport', render: renderTransport },
+    { id: 'feedback', label: 'Feedback', title: 'Feedback and rating', render: renderFeedback },
+    { id: 'marks', label: 'Marks', title: 'My marks', render: renderMarks },
+    { id: 'settings', label: 'Settings', title: 'Settings', render: renderSettings }
+  ];
+
+  function buildNav() {
+    const nav = document.getElementById('nav');
+    nav.replaceChildren(...SECTIONS.map(section =>
+      el('button', {
+        type: 'button',
+        class: section.id === activeSection ? 'active' : null,
+        'data-section': section.id,
+        'aria-current': section.id === activeSection ? 'page' : null,
+        onclick: () => openSection(section.id)
+      }, section.label)
+    ));
+  }
+
+  function showPanelError(message) {
+    document.getElementById('panel').replaceChildren(el('p', { class: 'error', text: message }));
+  }
+
+  async function openSection(id) {
+    const section = SECTIONS.find(item => item.id === id) || SECTIONS[0];
+    activeSection = section.id;
+
+    document.querySelectorAll('#nav button').forEach(button => {
+      const isActive = button.dataset.section === section.id;
+      button.classList.toggle('active', isActive);
+      if (isActive) button.setAttribute('aria-current', 'page');
+      else button.removeAttribute('aria-current');
+    });
+
+    document.getElementById('pageTitle').textContent = section.title;
+    if (section.id !== 'library') libraryMessage = null;
+    if (section.id !== 'canteen') canteenMessage = null;
+    const panel = document.getElementById('panel');
+    panel.replaceChildren(el('p', { class: 'loading', text: 'Loading ' + section.label.toLowerCase() + '…' }));
+
+    try {
+      panel.replaceChildren(await section.render());
+    } catch (error) {
+      if (error.message === 'Session expired') return;
+      showPanelError(error.message || 'Something went wrong while loading this section.');
+    }
+  }
+
+  /* ---------------- Session ---------------- */
+  function setUser(user) {
+    currentUser = user;
+    const name = user.fullName || user.email || 'Student';
+    document.getElementById('userName').textContent = name;
+    const mark = document.querySelector('.brand-mark');
+    if (mark && name) mark.textContent = name.trim().charAt(0).toUpperCase() || 'SC';
+  }
+
+  function endSession(message) {
+    localStorage.removeItem(TOKEN_KEY);
+    localStorage.removeItem(USER_KEY);
+    currentUser = null;
+    document.getElementById('app').hidden = true;
+    document.getElementById('loginScreen').hidden = false;
+    document.getElementById('loginPassword').value = '';
+    if (message) showLoginError(message);
+  }
+
+  function showLoginError(message) {
+    const box = document.getElementById('loginError');
+    box.textContent = message;
+    box.hidden = false;
+  }
+
+  function hideLoginError() {
+    document.getElementById('loginError').hidden = true;
+  }
+
+  function signInAs(user) {
+    if (String(user.role) !== 'STUDENT') {
+      localStorage.removeItem(TOKEN_KEY);
+      localStorage.removeItem(USER_KEY);
+      showLoginError('This portal is for student accounts only. Please use the campus dashboard instead.');
+      return;
+    }
+    document.getElementById('loginScreen').hidden = true;
+    document.getElementById('app').hidden = false;
+    setUser(user);
+    buildNav();
+    openSection(activeSection);
+  }
+
+  async function restoreSession() {
+    const token = localStorage.getItem(TOKEN_KEY);
+    if (!token) {
+      document.getElementById('loginScreen').hidden = false;
+      return;
+    }
+    try {
+      const res = await fetch(API_BASE + '/api/auth/me', {
+        headers: { Authorization: 'Bearer ' + token }
+      });
+      if (!res.ok) {
+        endSession(null);
+        return;
+      }
+      const user = await res.json();
+      localStorage.setItem(USER_KEY, JSON.stringify(user));
+      signInAs(user);
+    } catch {
+      document.getElementById('loginScreen').hidden = false;
+      showLoginError('Cannot reach the server right now.');
+    }
+  }
+
+  async function login(event) {
+    event.preventDefault();
+    hideLoginError();
+
+    const email = document.getElementById('loginEmail').value.trim();
+    const password = document.getElementById('loginPassword').value;
+    const button = document.getElementById('loginSubmit');
+
+    if (!email || !password) {
+      showLoginError('Enter your email and password to continue.');
+      return;
+    }
+
+    button.disabled = true;
+    button.textContent = 'Signing in…';
+
+    try {
+      const res = await fetch(API_BASE + '/api/auth/login', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email, password })
+      });
+
+      if (res.status === 401) {
+        showLoginError('That email and password do not match.');
+        return;
+      }
+      if (!res.ok) {
+        showLoginError('Sign in failed. Please try again.');
+        return;
+      }
+
+      const data = await res.json();
+      localStorage.setItem(TOKEN_KEY, data.token);
+      localStorage.setItem(USER_KEY, JSON.stringify(data.user || {}));
+      document.getElementById('loginPassword').value = '';
+      signInAs(data.user || {});
+    } catch {
+      showLoginError('Cannot reach the server. Is the backend running?');
+    } finally {
+      button.disabled = false;
+      button.textContent = 'Sign in';
+    }
+  }
+
+  /* ---------------- Boot ---------------- */
+  document.getElementById('loginForm').addEventListener('submit', login);
+  document.getElementById('signOut').addEventListener('click', () => endSession(null));
+
+  const remembered = localStorage.getItem(USER_KEY);
+  if (remembered) {
+    try {
+      const cached = JSON.parse(remembered);
+      if (cached && cached.fullName) document.getElementById('userName').textContent = cached.fullName;
+    } catch {
+      // Ignore a malformed cache; the session is verified against the server below.
+    }
+  }
+
+  restoreSession();
 </script>
-
 </body>
 </html>
