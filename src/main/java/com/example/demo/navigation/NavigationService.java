@@ -281,12 +281,7 @@ public class NavigationService {
         Map<String, List<Walkway>> graph = new HashMap<>();
         for (Walkway walkway : walkways) {
             for (String end : List.of(walkway.from(), walkway.to())) {
-                List<Walkway> edges = graph.get(end);
-                if (edges == null) {
-                    edges = new ArrayList<>();
-                    graph.put(end, edges);
-                }
-                edges.add(walkway);
+                graph.computeIfAbsent(end, key -> new ArrayList<>()).add(walkway);
             }
         }
         return graph;
@@ -315,7 +310,7 @@ public class NavigationService {
     }
 
     private static double clamp(double value) {
-        return Math.max(4, Math.min(96, value));
+        return Math.clamp(value, 4, 96);
     }
 
     /** Compass direction on the map. The top of the map is north. */

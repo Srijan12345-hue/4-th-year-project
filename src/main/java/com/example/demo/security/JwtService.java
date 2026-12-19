@@ -1,5 +1,6 @@
 package com.example.demo.security;
 
+import lombok.Getter;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
@@ -24,6 +25,7 @@ public class JwtService {
     private static final String HMAC_ALGORITHM = "HmacSHA256";
 
     private final byte[] secret;
+    @Getter
     private final long expirationMinutes;
 
     public JwtService(@Value("${app.jwt.secret}") String secret,
@@ -33,10 +35,6 @@ public class JwtService {
         }
         this.secret = secret.getBytes(StandardCharsets.UTF_8);
         this.expirationMinutes = expirationMinutes;
-    }
-
-    public long getExpirationMinutes() {
-        return expirationMinutes;
     }
 
     public String generateToken(String subject, String role) {
